@@ -763,7 +763,8 @@ namespace Org.BouncyCastle.Tls.Crypto.Impl.BC
         /// <returns>The engine.</returns>
         protected virtual IBlockCipher CreateAesEngine()
         {
-            return AesUtilities.CreateEngine();
+            // turbo-strip: E14 AES-NI engine when available, else the 256-byte S-box AesLightEngine
+            return AesUtilities.IsHardwareAccelerated ? AesUtilities.CreateEngine() : new AesLightEngine();
         }
 
         /// <summary>Create an ARIA engine.</summary>
