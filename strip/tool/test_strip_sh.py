@@ -143,7 +143,9 @@ class StripShTest(unittest.TestCase):
         r = self.run_sh("--report")
         self.assertNotIn("warning: OpenSSL", r.stdout)
         self.assertIn("OpenSSL 3.0.13", r.stdout)
-        r = self.run_sh("--report", FAKE_SSL="OpenSSL 1.1.1w  11 Sep 2023")
+        # The prerequisite step only warns: a failing build skips smoke, the one step that needs OpenSSL 3.x
+        # (test_smoke_needs_openssl_3).
+        r = self.run_sh("--report", FAKE_SSL="OpenSSL 1.1.1w  11 Sep 2023", FAKE_RC_build="1")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("warning: OpenSSL 3.x not found", r.stdout)
 
