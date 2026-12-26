@@ -49,6 +49,7 @@ No library, strip pipeline or smoke-suite file changes.
 - **The merge permission is not committed.** A run needs
   `Bash(gh api -X PUT repos/fatal10110/bc-csharp/pulls/*/merge *)` in the session's settings; adding
   a committed `.claude/settings.json` is the owner's decision (`.lanewright/README.md`).
+  Later decided: the owner asked for the rule, see `2026-12-lanewright-merge-permission.md`.
 
 ## Behavior that differs from bcstrip-waves
 

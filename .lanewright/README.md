@@ -43,10 +43,11 @@ profile with `node <plugin>/cli/lw.mjs profile --write --file .lanewright/profil
   rewritten base. Finish or stop the run first, bump, then start a new run.
 - `./tools/ci/check.sh` is green on a clean `origin/strip-v2` worktree, and CI on `strip-v2` is green
   (the ruleset requires the `ci` check; a red base holds every merge).
-- The settings of the session that runs the lanes allow the merge call:
-  `Bash(gh api -X PUT repos/fatal10110/bc-csharp/pulls/*/merge *)` in `.claude/settings.json` or
-  `.claude/settings.local.json`. This repository commits no settings file. Without the rule a lane
-  ends `merge_blocked` after all its work, and its PR is merged by hand (`lw landed` records it).
+- The session's settings allow the merge call. `.claude/settings.json` commits the rule
+  `Bash(gh api -X PUT repos/fatal10110/bc-csharp/pulls/*/merge *)`, so the merge agent's call runs
+  without a permission prompt. Without the rule a lane ends `merge_blocked` after all its work, and
+  its PR is merged by hand (`lw landed` records it). The rule removes a prompt and nothing else:
+  outside a lanewright run, `CLAUDE.md` §7 still forbids a merge without the owner's authorization.
 - No leftover `wf-<slug>` worktree or `wf/<slug>` branch uses a planned slug, and no open PR already
   covers a lane.
 
