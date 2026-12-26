@@ -19,7 +19,7 @@ scoped guide from the table at the bottom only when the task needs it.
 | `crypto/test/` (rest) | upstream tests; not a gate on `strip-v2` | only to keep it compiling (#42) |
 | `strip/` | strip tooling, define sets, deny list, budget, smoke suite, journal, agent guides | yes, through a worktree |
 | `strip/out/`, `strip/work/` | generated output (git-ignored) | generated only |
-| `tools/`, `.github/`, `.claude/` | local gate, agent tools, CI, skills and agents | yes, through a worktree |
+| `tools/`, `.github/`, `.claude/`, `.lanewright/` | local gate, agent tools, CI, skills and agents, the lanewright profile | yes, through a worktree |
 | `../bc-csharp-worktrees/<task>/` | one linked worktree per task | yes |
 | `../bc-test-data/` | upstream test vectors (read-only clone) | never |
 | fatal10110/turboHTTP | the consumer | never (no files, commits or PRs) |
@@ -56,7 +56,7 @@ with the plan or an RFC, follow the plan or RFC and record the conflict in the P
   Use `Arrays.FixedTimeEquals`, and wipe secrets with `Arrays.ZeroMemory`.
 - **`strip-v2` is protected:** every change lands through a PR that passes the required `ci` check
   and is squash-merged. Never push to it directly. The only bypass is the owner's force-push for a
-  bump. Never run waves during a bump.
+  bump. Never run lanes during a bump.
 - Never commit secrets, tokens or test-data files.
 
 ## 4. Engineering rules
@@ -82,8 +82,8 @@ with the plan or an RFC, follow the plan or RFC and record the conflict in the P
   - Don't reformat upstream code you aren't otherwise editing.
   - Tests are plain NUnit with classic asserts; don't extend `SimpleTest`.
 - **Commits and PR titles:** a short imperative summary (~50–70 chars) with no conventional-commit
-  prefix. Never create a non-fast-forward merge commit without explicit direction. The bcstrip-waves
-  branch-update protocol counts as such direction.
+  prefix. Never create a non-fast-forward merge commit without explicit direction. A lanewright run's
+  branch updates (a PR branch behind `strip-v2`, a lane's conflict merge) count as such direction.
 
 ## 5. Verification
 
@@ -109,7 +109,7 @@ with the plan or an RFC, follow the plan or RFC and record the conflict in the P
 | C# declaration, ranges, several lookups at once | `tools/agent-tools/look.py` |
 | issue or PR history | `tools/agent-tools/issue_search.py`, `pr_search.py`; live state via `gh -R fatal10110/bc-csharp` |
 | one issue with its references | `tools/agent-tools/issue_slice.py <n>` |
-| multi-PR run state | `tools/agent-tools/wave_mail.py status --run <run>` |
+| multi-PR run state | `node <plugin>/cli/lw.mjs --state <state> status --run <run>` (the lanewright CLI; [`.lanewright/README.md`](.lanewright/README.md)) |
 | what the strip keeps, denies, or why a file is kept | `strip/strip.sh --report` (logs instead of failing) |
 
 Batch lookups: every tool call re-sends the whole context. GitHub is the only authority for issue
@@ -134,10 +134,10 @@ The full procedure is the `bcstrip-issue` skill. In short:
    - Record a deliberate deferral as a follow-up issue.
 5. **Journal.** Add one file `strip/journal/YYYY-MM-<slug>.md` covering: what, files, decisions,
    deferrals with issue numbers, and how verified, including what was *not* run (Unity, device).
-6. **Deliver.** One PR per issue (or wave lane) against `strip-v2`.
+6. **Deliver.** One PR per issue (or lanewright lane) against `strip-v2`.
    - The body follows `.github/pull_request_template.md`.
    - Use `Closes #N` only for fully met criteria.
-   - Never merge without authorization. A `bcstrip-waves` invocation authorizes its merges.
+   - Never merge without authorization. Starting a lanewright run authorizes the merges of its lanes.
 
 **Done** means:
 - the acceptance criteria are met with checks;
@@ -147,7 +147,7 @@ The full procedure is the `bcstrip-issue` skill. In short:
 - the PR is open.
 
 This file and the guides change only when a rule, the layout or the tooling changes, never as part
-of a waves lane. Progress goes to `project-status.md` and the journal.
+of a lanewright lane. Progress goes to `project-status.md` and the journal.
 
 ## 8. Skills and agents
 
@@ -155,9 +155,11 @@ of a waves lane. Progress goes to `project-status.md` and the journal.
   - `bcstrip-issue`: one issue.
   - `bcstrip-pr-review`: review a PR.
   - `bcstrip-pr-review-comments`: answer review comments.
-  - `bcstrip-waves`: multi-PR fan-out with the `wave-*` agent types.
   - `intrinsics-testing`: hardware-intrinsics code.
 - Specialist reviewers (`.claude/agents/`): `crypto-security-reviewer`, `strip-build-reviewer`.
+- Multi-PR fan-out is the [lanewright](https://github.com/fatal10110/lanewright) plugin (`lanewright:plan`,
+  `lanewright:run`), configured by `.lanewright/profile.json`. Planning rules, hot groups, preflight and the
+  post-run checklist are in [`.lanewright/README.md`](.lanewright/README.md). `rfc-researcher` is its helper agent.
 - Delegate only independent, bounded work, and report back conclusions with file:line evidence.
 
 ## 9. Scoped guides

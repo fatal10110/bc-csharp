@@ -1,0 +1,2 @@
+- Title: a short imperative summary, under 70 characters, no conventional-commit prefix, no model names; it becomes the squash commit on {{base}}.
+- Body: .github/pull_request_template.md filled in; `Closes #<issue>` only for fully met acceptance criteria, `Part of #<issue>` otherwise.

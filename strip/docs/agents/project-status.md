@@ -1,6 +1,6 @@
 # Project status
 
-This is the only guide that changes as work progresses. Update it in a separate PR after a wave,
+This is the only guide that changes as work progresses. Update it in a separate PR after a run,
 never in a lane. GitHub issues are the authority; this page is a snapshot.
 
 Last updated: 2026-10-31.
@@ -10,7 +10,7 @@ Last updated: 2026-10-31.
 | Milestone | Status | Notes |
 | --- | --- | --- |
 | Plan (`STRIP_PLAN_V2.md`) | complete | rev 6.3; decisions A–G confirmed on turboHTTP#141 |
-| Agent workflow and CI | complete | waves runs w1030–w1034. Merges are gated on 0 unresolved review threads, CodeQL included (#70). |
+| Agent workflow and CI | complete | waves runs w1030–w1034. Merges are gated on 0 unresolved review threads, CodeQL included (#70). Multi-PR runs now use the lanewright plugin (`.lanewright/`), which replaced the in-repo `bcstrip-waves` runner. |
 | M1 Tooling (#4–#10, #35, #42) | complete | includes the upstream-test exclusion list (#42) |
 | M2 Bootstrap and edge cuts (#11–#21, #65) | complete | E1–E14 merged. E5 also binds TLS 1.3 ECDSA schemes to the key's curve (#65). The E13 guard edits are reverted (#67): no strip define set needs them. |
 | M3 Smoke, enforce, hand-over (#22–#31, #58, #66, #71) | handed over | hand-over and addendum posted on turboHTTP#141; waiting for turboHTTP's gate |

@@ -2,18 +2,18 @@
 name: bcstrip-pr-review-comments
 description: >
   Address review comments on an open fatal10110/bc-csharp pull request against strip-v2 (human
-  reviewer, the bcstrip-waves review agent, or an automated reviewer): fetch every unresolved
+  reviewer, the lanewright review agent, or an automated reviewer): fetch every unresolved
   inline thread and top-level review body, verify each claim against the code, the plan and the
   RFCs before touching anything, fix only confirmed in-scope findings with regression checks, reply
   with evidence to the rest, file follow-ups for valid out-of-scope items, and resolve threads. Use
-  when the user says "address the review on PR N", "fix the comments", or when a bcstrip-waves
+  when the user says "address the review on PR N", "fix the comments", or when a lanewright
   implementation prompt hands over a review round. Do not use to produce a review
   (bcstrip-pr-review).
 ---
 
 # bc-csharp strip-v2 review-comment handling
 
-Verify first, fix second. A reviewer's prose is a claim, not a fact. A bcstrip-waves prompt
+Verify first, fix second. A reviewer's prose is a claim, not a fact. A lanewright prompt
 overrides this file on test scope, worktrees and GitHub tooling.
 
 ## 0. What comments are ranked against
@@ -41,8 +41,12 @@ gh api graphql --paginate -F n=<N> -f query='
   > <scratchpad>/pr<N>-reviews.json
 ```
 
+Where GraphQL is refused, use REST: `gh api repos/fatal10110/bc-csharp/pulls/<N>` for the head,
+`gh api repos/fatal10110/bc-csharp/pulls/<N>/ccr/review_threads` for the threads and
+`gh api 'repos/fatal10110/bc-csharp/pulls/<N>/reviews?per_page=100'` for the review bodies.
+
 Every unresolved thread is a work item, whoever opened it: reviewers, nits, and CodeQL
-(`github-advanced-security`) alerts (`tools/agent-tools/wave_mail.py threads --pr <N>` lists them).
+(`github-advanced-security`) alerts.
 Every non-empty review body with actionable content is also one. A PR merges only with 0
 unresolved threads.
 
@@ -102,8 +106,8 @@ back to the thread.
   dismiss the alert with a reason (`dismissed_comment` at most 280 characters), reply with that
   reason, then resolve the thread:
   `gh api -X PATCH repos/fatal10110/bc-csharp/code-scanning/alerts/<n> -f state=dismissed -f dismissed_reason="won't fix" -f dismissed_comment="<why>"`
-  (reasons: `won't fix`, `false positive`, `used in tests`; `wave_mail.py threads --pr <N>` gives
-  the alert number in each CodeQL thread's `alert` field).
+  (reasons: `won't fix`, `false positive`, `used in tests`; `<n>` is the number in the thread's
+  `/security/code-scanning/<n>` link).
 - A top-level review body: one PR comment answering it point by point.
 - Push before resolving threads that reference a fix.
 
