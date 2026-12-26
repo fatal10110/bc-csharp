@@ -42,6 +42,10 @@ Load when working on the local gate, CI, prerequisites, agent tools or a bump.
   stopping run.
 - **Scoped upstream tests:** need the .NET 6 runtime or `DOTNET_ROLL_FORWARD=Major`, plus `../bc-test-data`.
 - **`--refresh-roots`:** needs a turboHTTP checkout, read only.
+- **Roots lag check:** `python3 strip/tool/refresh_roots.py --check --turbohttp <path> [--rev <rev>]` compares
+  `strip/roots.sha256` with turboHTTP's consumer files at `--rev` (default `HEAD` of that checkout, so update it
+  first). It takes a second, builds nothing and writes nothing. Exit 0: current; 1: refresh the roots; 2: error.
+  Run it before a handover or a bump.
 - **On WSL,** `dotnet` may live in `$HOME/.dotnet` and not be on a non-interactive `PATH`. Export it
   before running the gate.
 

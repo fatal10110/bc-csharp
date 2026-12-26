@@ -14,6 +14,10 @@ rewrite of strip/tool/rewrite.py turns each copy back into the exact consumer fi
 RootStubs.cs and roots-extra.cs are maintained by hand in this repository and never touched. A file
 whose bytes are already current is not rewritten, so a second run changes nothing. Nothing is ever
 written into the turboHTTP checkout. strip.sh (#10) wires this as ``--refresh-roots --turbohttp``.
+
+``--check`` writes nothing at all: it compares strip/roots.sha256 with the consumer files at ``--rev`` and
+exits 0 when they are the same, 1 when the roots lag (or lead) and 2 on an error (#91). It compares content, so
+a turboHTTP commit that leaves the four files alone is no lag.
 """
 
 import argparse
@@ -145,13 +149,39 @@ def refresh(turbohttp, strip_dir, rev="HEAD"):
     return sha, results
 
 
+def check_lag(turbohttp, strip_dir, rev="HEAD"):
+    """Compare strip_dir/roots.sha256 with the consumer files at rev, writing nothing: (sha, stale names)."""
+    turbohttp, sha = resolve_commit(turbohttp, rev)
+    recorded = set((Path(strip_dir) / DIGESTS_NAME).read_text(encoding="ascii").splitlines())
+    files = read_consumers(turbohttp, sha)
+    return sha, [name for name, data in files.items() if digest_lines({name: data}).rstrip("\n") not in recorded]
+
+
+def run_check(args):
+    try:
+        sha, stale = check_lag(args.turbohttp, args.strip_dir, args.rev)
+        roots_sha = (Path(args.strip_dir) / ROOTS_SHA_NAME).read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError, RefreshError) as e:
+        print(f"refresh_roots: error: {e}", file=sys.stderr)
+        return 2
+    print(f"ROOTS_SHA {roots_sha}, turboHTTP {args.rev} {sha}")
+    for name in stale:
+        print(f"differs: {name}")
+    print("roots differ from turboHTTP: run strip.sh --refresh-roots" if stale else "roots are current")
+    return 1 if stale else 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--turbohttp", required=True, help="top level of a turboHTTP git checkout (read only)")
-    ap.add_argument("--rev", default="HEAD", help="turboHTTP commit to copy from (default HEAD)")
+    ap.add_argument("--rev", default="HEAD", help="turboHTTP commit to copy from or compare with (default HEAD)")
+    ap.add_argument("--check", action="store_true",
+                    help="only report whether strip/roots lags --rev; writes nothing (exit 1: it does)")
     ap.add_argument("--strip-dir", default=str(REPO / "strip"),
                     help="directory holding roots/ and ROOTS_SHA (default: this repository's strip/)")
     args = ap.parse_args(argv)
+    if args.check:
+        return run_check(args)
     try:
         sha, results = refresh(args.turbohttp, args.strip_dir, args.rev)
     except RefreshError as e:
