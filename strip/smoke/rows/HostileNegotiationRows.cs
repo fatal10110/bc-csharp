@@ -6,9 +6,10 @@ using TurboHTTP.SecureProtocol.Org.BouncyCastle.X509;
 namespace TurboSmoke
 {
     /// <summary>
-    /// #66: hostile negotiation rows. Each row pins a rejection the client already performs, so a later cut or
-    /// bump cannot drop it silently: a CertificateVerify or ServerKeyExchange signed with a scheme the client did not
-    /// offer, a ServerHello with a suite it did not offer (or one invalid for the version), x448/ffdhe2048 selected
+    /// #66: hostile negotiation rows. Each row pins a rejection the client performs, so a later cut or bump cannot
+    /// drop it silently: a CertificateVerify or ServerKeyExchange signed with a scheme the client did not offer, a
+    /// TLS 1.3 CertificateVerify signed with rsa_pkcs1_* (#83: offered, but not for TLS 1.3 handshake messages), a
+    /// ServerHello with a suite it did not offer (or one invalid for the version), x448/ffdhe2048 selected
     /// in a ServerKeyExchange, HelloRetryRequest or key share, an RSA-PSS key/scheme mismatch, an EC SPKI whose BIT
     /// STRING has pad bits, and low-order X25519 shares. Servers: BASE TlsServerProtocol where it will send the case
     /// (SmokeNegotiationServers), hand-built records where it will not. Control rows send the same raw flight with a
@@ -29,6 +30,10 @@ namespace TurboSmoke
             AddSigning(rows, "cv-tls13-ed25519-0x0807-rejected", "ed25519", 0x0807, true);
             AddSigning(rows, "cv-tls13-ecdsa-sha1-0x0203-rejected", "p256", 0x0203, true);
             AddSigning(rows, "cv-tls13-rsa-pkcs1-sha1-0x0201-rejected", "rsa", 0x0201, true);
+            // rsa_pkcs1_* is offered, but for certificates and TLS 1.2 only (#83, E5; RFC 8446 4.2.3, 4.4.3).
+            AddSigning(rows, "cv-tls13-rsa-pkcs1-sha256-0x0401-rejected", "rsa", 0x0401, true);
+            AddSigning(rows, "cv-tls13-rsa-pkcs1-sha384-0x0501-rejected", "rsa", 0x0501, true);
+            AddSigning(rows, "cv-tls13-rsa-pkcs1-sha512-0x0601-rejected", "rsa", 0x0601, true);
 
             // 2. TLS 1.2 ServerKeyExchange signed with sha1/sha224 (RFC 5246 7.4.1.4.1, 7.4.3).
             AddSigning(rows, "ske-tls12-ecdsa-sha1-0x0203-rejected", "p256", 0x0203, false);
@@ -109,9 +114,9 @@ namespace TurboSmoke
                 AlertDescription.bad_record_mac);
         }
 
-        /// <summary>A BASE server signing with <paramref name="scheme"/>, which the client did not offer: the
-        /// offered-list check (TlsUtilities.VerifySupportedSignatureAlgorithm) runs before any verifier exists.
-        /// </summary>
+        /// <summary>A BASE server signing with <paramref name="scheme"/>, which the client did not offer or, for
+        /// rsa_pkcs1_* in TLS 1.3, did not offer for handshake messages: TlsUtilities rejects the scheme before any
+        /// verifier exists.</summary>
         private static void AddSigning(SmokeRows rows, string name, string keyKind, int scheme, bool tls13) =>
             AddAlert(rows, name, () => SmokeNegotiationServers.StartSigningWith(keyKind, scheme, tls13),
                 AlertDescription.illegal_parameter);

@@ -102,6 +102,29 @@ E4/D Org.BouncyCastle.Tls.Tests.TlsStatusRequestResumptionTest.ResumedHandshakeD
 # verifier (turbo-strip: E5). Already failing on strip-v2 at 631d82a3 (#40 and #41 merged in
 # parallel); listed here so the diff stays at zero regressions.
 E5 Org.BouncyCastle.Tls.Tests.SM2Tls13Test.SM2SignerAndVerifier_BC_BC
+# E5 (#83), no plan decision: Verify13CertificateVerify rejects rsa_pkcs1_* with illegal_parameter (RFC
+# 8446 4.4.3). The mock TLS 1.3 peers of these tests sign CertificateVerify with the first rsa_pkcs1_*
+# scheme offered, so the handshake stops there.
+E5 Org.BouncyCastle.Tls.Tests.Tls13CertificateStatusTest.ClientReadsNoStatusWhereNoneWasStapled
+E5 Org.BouncyCastle.Tls.Tests.Tls13CertificateStatusTest.ClientReadsNullOutsideTheChain
+E5 Org.BouncyCastle.Tls.Tests.Tls13CertificateStatusTest.MultiCertMustStapleIsNotInForceInTls13
+E5 Org.BouncyCastle.Tls.Tests.Tls13CertificateStatusTest.MustStapleIsNotInForceUnlessRequested
+E5 Org.BouncyCastle.Tls.Tests.Tls13CertificateStatusTest.NoStatusLeavesTheEntriesAlone
+E5 Org.BouncyCastle.Tls.Tests.Tls13ClientCertificateTest.MismatchedCertificateRequestContextIsRejected
+E5 Org.BouncyCastle.Tls.Tests.Tls13ClientCertificateTest.PlainClientCertificateIsAccepted
+E5 Org.BouncyCastle.Tls.Tests.Tls13ClientCertificateTest.UnrequestedEntryExtensionIsRejected
+E5 Org.BouncyCastle.Tls.Tests.TlsProtocolNonBlockingTest.TestClientServerFragmented
+E5 Org.BouncyCastle.Tls.Tests.TlsProtocolNonBlockingTest.TestClientServerNonFragmented
+E5 Org.BouncyCastle.Tls.Tests.TlsProtocolTest.TestClientServer
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_BadCertVerifySigAlgServer1
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_BadCertVerifySigAlgServer2
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_BadCertVerifySignature
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_BadClientCertificate
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_BadMandatoryCertReqDeclined
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_GoodDefault
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_GoodEmptyKeyShare
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_GoodNoCertReq
+E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_GoodOptionalCertReqDeclined
 
 # E8 (#18), decision A: X509Certificate.GetPublicKey goes through TurboKeyFactory and every
 # Verify/IsSignatureValid path throws NotSupportedException. CertTest is one SimpleTest that stops at
