@@ -61,7 +61,7 @@ with the plan or an RFC, follow the plan or RFC and record the conflict in the P
 
 ## 4. Engineering rules
 
-- **Edge cuts** (plan §3, E1–E14) are minimal. There is one PR per E-number or per issue E-range,
+- **Edge cuts** (plan §3, E1–E15) are minimal. There is one PR per E-number or per issue E-range,
   and every hunk is marked `// turbo-strip: <E-number> <reason>`.
   - Deny whole subsystems, not shared helpers.
   - Cut at call sites, and prefer turbo-owned files over edits to churny upstream factories (rebase surface).
