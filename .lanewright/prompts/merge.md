@@ -1,0 +1,3 @@
+- The required check is the aggregate `ci` job (the CI workflow runs `tools/ci/check.sh --full`); a green CodeQL run alone is not enough. CI does not run the upstream crypto/test suite, and you never run tests.
+- The ruleset of {{base}} allows squash merges only and requires the branch to be up to date; it does not require resolved conversations, so the threads gate is the only thing that keeps a PR with open threads from merging. Never merge past it.
+- Flaky tests: when no open flaky-test issue exists, file one in the lane's milestone with the labels strip-v2 and type:test (the title starts with "Flaky <TestName>"), and comment the test name on an existing one.

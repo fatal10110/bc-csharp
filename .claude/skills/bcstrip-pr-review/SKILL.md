@@ -6,7 +6,7 @@ description: >
   security against a hostile server, closure/define-set correctness, rebase-ability and tests —
   apply both specialist rubrics, submit every evidence-backed defect as an inline GitHub review
   comment, and end with an explicit bottom line saying whether anything must change before merge.
-  Use when the user says "review PR N" for bc-csharp, or when a bcstrip-waves review prompt names
+  Use when the user says "review PR N" for bc-csharp, or when a lanewright review prompt names
   this skill. Do not use for answering comments on your own PR (bcstrip-pr-review-comments).
 ---
 
@@ -20,7 +20,7 @@ review ends with a **bottom line** that says unambiguously whether any change is
 
 TLS-client security, plan conformance and runtime safety of the stripped output lead, then:
 acceptance criteria met → should-this-exist (smallest cut) → correctness → rebase surface →
-tests → style. A bcstrip-waves prompt overrides this file on test scope, worktrees and GitHub
+tests → style. A lanewright prompt overrides this file on test scope, worktrees and GitHub
 tooling.
 
 ## 1. Gather
@@ -34,8 +34,9 @@ gh api repos/fatal10110/bc-csharp/pulls/<N>/comments --paginate
 
 - Read the **whole** diff. Base must be `strip-v2`.
 - Existing threads: do not repost what is raised or resolved. Every **unresolved** thread on the PR,
-  including CodeQL (`github-advanced-security`) alerts, is part of your verdict: list them with
-  `tools/agent-tools/wave_mail.py threads --pr <N>` and put each in the action list with the expected
+  including CodeQL (`github-advanced-security`) alerts, is part of your verdict: list them
+  (`gh api graphql` `reviewThreads`, or `gh api repos/fatal10110/bc-csharp/pulls/<N>/ccr/review_threads`
+  where GraphQL is refused) and put each in the action list with the expected
   outcome. A review thread can be fixed, rebutted or turned into a follow-up issue; a CodeQL thread can
   only be fixed in code or dismissed with a reason (anything else leaves the alert open). On a re-review, first look at what
   earlier reviews never questioned, then the diff since the last reviewed head.
