@@ -95,7 +95,12 @@ namespace Org.BouncyCastle.Tls.Crypto.Impl.BC
                 KeyUsage ku = KeyUsage.FromExtensions(exts);
                 if (ku != null)
                 {
-                    int bits = ku.GetBytes()[0] & 0xff;
+                    // turbo-strip: E15 RFC 5280 4.2.1.3 requires at least one bit; an empty BIT STRING has no octet
+                    byte[] kuBytes = ku.GetBytes();
+                    if (kuBytes.Length < 1)
+                        throw new TlsFatalAlert(AlertDescription.bad_certificate, "KeyUsage is empty");
+
+                    int bits = kuBytes[0] & 0xff;
                     if ((bits & keyUsageBits) != keyUsageBits)
                         return false;
                 }

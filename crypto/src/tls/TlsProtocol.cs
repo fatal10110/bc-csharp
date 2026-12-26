@@ -268,7 +268,11 @@ namespace Org.BouncyCastle.Tls
         {
             Peer.NotifyAlertReceived(alertLevel, alertDescription);
 
-            if (alertLevel == AlertLevel.warning)
+            // turbo-strip: E15 RFC 8446 6: TLS 1.3 ignores the level, every alert but the closure alerts is an error
+            bool closureAlert = alertDescription == AlertDescription.close_notify
+                || alertDescription == AlertDescription.user_canceled;
+
+            if (alertLevel == AlertLevel.warning && (closureAlert || !IsTlsV13Negotiated()))
             {
                 HandleAlertWarningMessage(alertDescription);
             }
@@ -278,6 +282,13 @@ namespace Org.BouncyCastle.Tls
 
                 throw new TlsFatalAlertReceived(alertDescription);
             }
+        }
+
+        // turbo-strip: E15 helper
+        private bool IsTlsV13Negotiated()
+        {
+            ProtocolVersion negotiatedVersion = Context.ServerVersion;
+            return null != negotiatedVersion && TlsUtilities.IsTlsV13(negotiatedVersion);
         }
 
         /// <exception cref="IOException"/>
@@ -722,7 +733,24 @@ namespace Org.BouncyCastle.Tls
 
                 buf.Seek(4L, SeekOrigin.Current);
 
+                // turbo-strip: E15 RFC 8446 5.1: in TLS 1.3 a message that changes the receiving key must end its
+                // record. Finished and KeyUpdate are refused before they take effect.
+                bool bytesFollow = queue.Available > 0;
+                if (bytesFollow && (HandshakeType.finished == type || HandshakeType.key_update == type)
+                    && IsTlsV13Negotiated())
+                {
+                    throw new TlsFatalAlert(AlertDescription.unexpected_message, "Handshake data spans a key change");
+                }
+
                 HandleHandshakeMessage(type, buf);
+
+                // turbo-strip: E15 the version is known only now; a HelloRetryRequest (no key change) has moved on to
+                // CS_CLIENT_HELLO_RETRY, and in TLS 1.2 the server's flight may continue in this record.
+                if (bytesFollow && HandshakeType.server_hello == type && CS_SERVER_HELLO == m_connectionState
+                    && IsTlsV13Negotiated())
+                {
+                    throw new TlsFatalAlert(AlertDescription.unexpected_message, "Handshake data spans a key change");
+                }
             }
         }
 
