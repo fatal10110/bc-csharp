@@ -18,7 +18,7 @@ map of it, not a replacement.
 
 ## strip-v2 additions
 
-- **Edge cuts E1–E14** (plan §3) are small commits on `strip-v2`, one per E-number or per issue
+- **Edge cuts E1–E15** (plan §3) are small commits on `strip-v2`, one per E-number or per issue
   E-range (#14 E2–E4, #19 E9–E12). Every hunk is marked `// turbo-strip:`.
 - **Turbo-owned code** lives in `crypto/src/turbo/` (`Org.BouncyCastle.Turbo`, MIT header).
   - `TurboKeyFactory` (E5) builds every peer key, from TLS and from `X509Certificate.GetPublicKey` (E8).
@@ -64,7 +64,7 @@ map of it, not a replacement.
 5. **Smoke.** `strip/smoke/run.sh` runs on every 3c DLL; `--smoke-slow` adds the slow rows.
 6. **Package.** Writes `strip/out/`: `Lib/` with a `.meta` per file and folder
    (GUID = `md5("turbohttp-bc:"+relpath)`), `LICENSE.md`, `THIRD-PARTY-NOTICES.txt`, and
-   `STRIP_INFO.md` (BASE, ROOTS_SHA, cut list, counts, smoke results, shadow diff).
+   `STRIP_INFO.md` (BASE, ROOTS_SHA, strip commit, cut list, counts, smoke results, shadow diff).
 7. **Hand-over.** turboHTTP#141 syncs `Lib/`; the script never writes into turboHTTP.
 
 Enforce mode (the default, and the gate) stops at the first failing step. `--report` logs and continues.
