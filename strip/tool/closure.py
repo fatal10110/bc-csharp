@@ -25,8 +25,8 @@ adds a file or a namespace. Seeds: the roots (files outside crypto/src) plus cry
   loop recorded in prov.json.
 - Fail checks run at the fixpoint only (CHECKS): unresolved errors, a stalled loop, errors that
   only the pruned stubs cause, deny hits (one line per kept referrer), sweep errors no denied file
-  explains, a budget overrun (strip/budget.txt; no cap while it is absent). `--report` logs
-  failures instead of failing.
+  explains, a budget overrun (strip/budget.txt; no cap while it is absent), a define set with a symbol
+  that a kept file tests in #if (#84, defines.py). `--report` logs failures instead of failing.
 
 Outputs in --work: closure_files.json (sorted crypto/src-relative paths), prov.json
 ({file: ["referrer:Name", ...]}, first referrers only), _TurboNamespaceStubs.cs, closure_report.json
@@ -410,6 +410,8 @@ class ClosureResult:
     referrers: dict = field(default_factory=dict)  # denied file -> {kept referrer: {name: [sets]}}
     unattributed: dict = field(default_factory=dict)  # set -> sweep errors no denied file explains
     budget: object = None  # strip/budget.txt cap, None while absent
+    set_defines: dict = field(default_factory=dict)  # set -> its defines (#84)
+    tested_symbols: dict = field(default_factory=dict)  # symbol -> kept files that test it in #if (#84)
 
     def kept(self):
         return [f for f in self.files if f not in self.denied]
@@ -698,6 +700,10 @@ def check_budget(result):
     return []
 
 
+def check_tested_symbols(result):
+    return defines_mod.check_tested_symbols(result.set_defines, result.tested_symbols)
+
+
 # Fail checks, run once at the fixpoint; each takes the ClosureResult and returns failure lines.
 CHECKS = [
     check_stalled,
@@ -707,7 +713,18 @@ CHECKS = [
     check_sweep_unattributed,
     check_sweep_incomplete,
     check_budget,
+    check_tested_symbols,
 ]
+
+
+def kept_tested_symbols(src, kept):
+    """defines.tested_symbols of the kept crypto/src files. The roots are not scanned: they are turboHTTP's
+    files, whose #if on Unity platform symbols is theirs to choose."""
+    texts = {}
+    for rel in kept:
+        with open(os.path.join(src, rel), encoding="utf-8-sig", errors="replace") as f:
+            texts[rel] = f.read()
+    return defines_mod.tested_symbols(texts)
 
 
 def collect_seeds(src, seeds):
@@ -815,6 +832,9 @@ def main(argv=None):
         print(f"BUILD FAILURE: {e}", file=sys.stderr)
         return 3
 
+    result.set_defines = sets
+    result.tested_symbols = kept_tested_symbols(src, result.kept())
+
     def dump(name, obj):
         with open(os.path.join(work, name), "w", encoding="utf-8") as f:
             json.dump(obj, f, indent=1, sort_keys=True)
@@ -832,6 +852,7 @@ def main(argv=None):
     print(f"deny: {len(result.denied)} denied, {len(result.referrers)} with kept referrers, swept={result.swept}")
     print(f"kept: {len(kept)} files, budget: {result.budget if result.budget is not None else 'none (strip/budget.txt absent)'}")
     print(f"kept per top dir: {deny_mod.dir_counts(kept)}")
+    print(f"symbols kept files test in #if: {', '.join(result.tested_symbols) or 'none'}")
 
     failures = [line for check in CHECKS for line in check(result)]
     for line in failures:
