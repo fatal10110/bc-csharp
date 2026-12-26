@@ -10,6 +10,8 @@
   ignoring empty entries.
 - ``debug_variants``: the DEBUG build of #58 (Unity Editor and Development builds), derived from a
   captured set; build.py builds it, the closure does not see it.
+- ``tested_symbols`` / ``check_tested_symbols``: no captured set defines a symbol that a kept file tests
+  in ``#if``, except ``EXPECTED_TESTED_SYMBOLS`` (#84; a closure.py fail check).
 - ``roots_for_set``: the roots a set compiles; the net471 set swaps ``NET471_EXCLUDED_ROOTS`` for
   ``NET471_ONLY_ROOTS`` (#75).
 """
@@ -34,8 +36,15 @@ LEAK_SUSPECTS = ("DEBUG", "RELEASE", "STRIP", "TRACE")
 EDITOR_DEFINES = ("DEBUG", "TRACE")
 DEBUG_VARIANTS = {"netstandard21_debug": "netstandard21"}  # variant set -> captured set
 
+# #84: symbols a captured set may define although a kept file tests them in #if. A symbol goes in only after
+# the branches it switches on were reviewed for Unity (E13), with the reason next to it. Empty: every captured
+# set compiles the same code. DEBUG does not belong here: only the derived DEBUG_VARIANTS define it.
+EXPECTED_TESTED_SYMBOLS = frozenset()
+
 _SECTION = re.compile(r"^\[([A-Za-z0-9_.-]+)\]$")
 _SYMBOL = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_CONDITION = re.compile(r"^\s*#\s*(?:if|elif)\b([^/]*)")  # a directive takes no comment but a trailing //
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _CSC_LINE = re.compile(r"\bcsc(?:\.dll|\.exe)?\b.*\s[/-]noconfig\b", re.I)
 _DEFINE_SWITCH = re.compile(r"""(?:^|[\s"])[/-]d(?:efine)?:("[^"]*"|[^\s"]+)""")
 
@@ -118,6 +127,37 @@ def debug_variants(sets):
             defines = list(sets[captured])
             out[variant] = defines + [d for d in EDITOR_DEFINES if d not in defines]
     return out
+
+
+def tested_symbols(texts):
+    """{symbol: [files]} for every symbol the #if/#elif conditions of `texts` ({file: C# text}) name, negated
+    ones and conditions inside inactive branches included. A condition inside a block comment counts too:
+    the gate then asks for a review it did not need, and cannot miss one it did."""
+    out = {}
+    for name, text in sorted(texts.items()):
+        found = set()
+        for line in text.splitlines():
+            m = _CONDITION.match(line)
+            if m:
+                found.update(_IDENTIFIER.findall(m.group(1)))
+        for symbol in found - {"true", "false"}:
+            out.setdefault(symbol, []).append(name)
+    return dict(sorted(out.items()))
+
+
+def check_tested_symbols(sets, tested, expected=EXPECTED_TESTED_SYMBOLS):
+    """One message per symbol a captured set ({set: [defines]}) defines and a kept file tests (`tested`, from
+    tested_symbols), unless it is expected."""
+    problems = []
+    for name, defines in sets.items():
+        for symbol in sorted((set(defines) & set(tested)) - set(expected)):
+            files = tested[symbol]
+            more = f" and {len(files) - 3} more" if len(files) > 3 else ""
+            problems.append(
+                f"[{name}] defines {symbol}, which kept files test in #if: {', '.join(files[:3])}{more}"
+                " (review the code it switches, then list it in EXPECTED_TESTED_SYMBOLS, strip/tool/defines.py)"
+            )
+    return problems
 
 
 def _msbuild_escape(value):
