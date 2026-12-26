@@ -87,6 +87,8 @@ namespace TurboSmoke
                 tcp.Client.Shutdown(SocketShutdown.Send);
                 while (net.Read(buffer, 0, buffer.Length) > 0)
                 {
+                    // Discard the rest of the server's flight: closing with unread data could reset the connection
+                    // before the server has read the alert.
                 }
                 Exception serverError = host.Join();
                 var received = serverError as UpstreamTlsFatalAlertReceived;
