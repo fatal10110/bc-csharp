@@ -37,10 +37,9 @@ namespace TurboSmoke
         {
             foreach (bool nonBlocking in new[] { false, true })
             {
-                bool mode = nonBlocking;
-                string suffix = mode ? "-nonblocking" : "-blocking";
-                AddKeyChangeRows(rows, mode, suffix);
-                AddCoalescedRows(rows, mode, suffix);
+                string suffix = nonBlocking ? "-nonblocking" : "-blocking";
+                AddKeyChangeRows(rows, nonBlocking, suffix);
+                AddCoalescedRows(rows, nonBlocking, suffix);
             }
 
             // Item 2, TLS 1.3 alerts: an error alert is one whatever its level says.
@@ -74,9 +73,8 @@ namespace TurboSmoke
         /// <summary>Item 1: each key change, followed by a whole message and by a partial header.</summary>
         private static void AddKeyChangeRows(SmokeRows rows, bool nonBlocking, string suffix)
         {
-            foreach (int count in new[] { WholeMessage, PartialHeader })
+            foreach (int bytes in new[] { WholeMessage, PartialHeader })
             {
-                int bytes = count;
                 string after = bytes == WholeMessage ? "-then-message" : "-then-partial-header";
                 rows.Add("key-change-server-hello" + after + suffix, () => AssertHandshakeRejected(
                     new EngineServer(Key.Value, true), new ServerHelloSpansKeyChange(bytes), nonBlocking));
@@ -108,12 +106,10 @@ namespace TurboSmoke
         /// <summary>Item 1, the other side: messages under one key, in one record or cut across three.</summary>
         private static void AddCoalescedRows(SmokeRows rows, bool nonBlocking, string suffix)
         {
-            foreach (int count in new[] { 1, 3 })
+            foreach (int records in new[] { 1, 3 })
             {
-                int records = count;
-                foreach (bool version in new[] { true, false })
+                foreach (bool tls13 in new[] { true, false })
                 {
-                    bool tls13 = version;
                     rows.Add("coalesced-" + (tls13 ? "tls13" : "tls12") + "-flight-in-" + records + "-accepted" + suffix,
                         () =>
                         {

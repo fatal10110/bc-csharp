@@ -53,7 +53,7 @@ The issue's reading of the code was right on every point, the alerts of item 3 i
 ## Deferred
 
 Nothing from #86. Seen while reading, not probed and not part of it: the engine does not check that no other record
-type arrives between the fragments of one handshake message (RFC 8446 §5.1).
+type arrives between the fragments of one handshake message (RFC 8446 §5.1). Tracked in #102.
 
 ## How verified
 

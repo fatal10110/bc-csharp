@@ -71,12 +71,14 @@ namespace TurboSmoke
 
         internal static byte[] Concat(params byte[][] parts)
         {
-            var buffer = new MemoryStream();
-            foreach (byte[] part in parts)
+            using (var buffer = new MemoryStream())
             {
-                buffer.Write(part, 0, part.Length);
+                foreach (byte[] part in parts)
+                {
+                    buffer.Write(part, 0, part.Length);
+                }
+                return buffer.ToArray();
             }
-            return buffer.ToArray();
         }
 
         internal static byte[] Slice(byte[] data, int from, int to) => data.AsSpan(from, to - from).ToArray();
@@ -297,6 +299,7 @@ namespace TurboSmoke
         private byte[] _serverHello;
         private readonly List<byte[]> _changeCipherSpecs = new List<byte[]>();
 
+        /// <summary>Appends EncryptedExtensions bytes to the ServerHello record.</summary>
         /// <param name="count">Plaintext bytes of EncryptedExtensions; int.MaxValue for all of them.</param>
         public ServerHelloSpansKeyChange(int count)
         {
