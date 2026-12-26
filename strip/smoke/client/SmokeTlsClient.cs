@@ -8,12 +8,28 @@ namespace TurboSmoke
     /// <summary>
     /// Mirror of turboHTTP's TurboTlsClient (strip/roots/TurboTlsClient.cs at ROOTS_SHA, internal sealed there):
     /// the same ALPN extension and GetSniServerNames SNI, TLS 1.3 + 1.2, the same explicit cipher-suite list through
-    /// TlsUtilities.GetSupportedCipherSuites, and the same negotiated-result
-    /// capture. Differences: the authentication is injected (decision A: chain validation lives outside BC, so the
-    /// harness pins its test certificate, <see cref="SmokeTlsAuthentication"/>), and the handshake timeout is
-    /// 30000 ms (plan section 5 step 5; turboHTTP#142), adjustable for the timeout rows. Client-side files use the
-    /// rewritten namespaces only (TurboBC.x.dll); keep this file C# 9 like the consumer.
+    /// TlsUtilities.GetSupportedCipherSuites, the same rejection of an ALPN selection it did not offer, and the same
+    /// negotiated-result capture. Client-side files use the rewritten namespaces only (TurboBC.x.dll); keep this file
+    /// C# 9 like the consumer.
     /// </summary>
+    /// <remarks>
+    /// Every difference in behaviour or visibility from TurboTlsClient (#81):
+    /// <list type="bullet">
+    /// <item>GetAuthentication: injected. Decision A keeps chain validation outside BC, so the harness pins its test
+    /// certificate (<see cref="SmokeTlsAuthentication"/>).</item>
+    /// <item>GetHandshakeTimeoutMillis: overridden here (30000 ms, plan section 5 step 5; adjustable for the timeout
+    /// rows), not in the consumer, whose provider owns the handshake deadline: the engine checks this value only in
+    /// blocking mode, and the consumer drives it non-blocking.</item>
+    /// <item><see cref="RejectUnofferedAlpn"/>: turns the ALPN check off, so a row can record what the engine does
+    /// without it. The consumer's check is always on.</item>
+    /// <item>GetSniServerNames: the ASCII host name as given; the consumer also converts it to the A-label
+    /// (TlsHostName, turboHTTP code). The harness only uses ASCII host names.</item>
+    /// <item>RequiresCloseNotify (true), GetCertificateStatusRequest and GetMultiCertStatusRequest (null): the
+    /// consumer overrides them with the values the stripped library already defaults to. They stay inherited here, so
+    /// the truncation and ClientHello rows check the library's defaults.</item>
+    /// <item>This class is public and has public members, for the rows.</item>
+    /// </list>
+    /// </remarks>
     public sealed class SmokeTlsClient : DefaultTlsClient
     {
         public const int DefaultHandshakeTimeoutMillis = 30000;
@@ -56,6 +72,10 @@ namespace TurboSmoke
 
         /// <summary>What <see cref="GetHandshakeTimeoutMillis"/> returns; 30000 unless a row changes it.</summary>
         public int HandshakeTimeoutMillis { get; set; } = DefaultHandshakeTimeoutMillis;
+
+        /// <summary>Whether an ALPN selection outside the offer fails the handshake, as in the consumer; false only in
+        /// the rows that record the engine's own behaviour.</summary>
+        public bool RejectUnofferedAlpn { get; set; } = true;
 
         public override TlsAuthentication GetAuthentication()
         {
@@ -102,8 +122,45 @@ namespace TurboSmoke
             };
         }
 
+        /// <summary>
+        /// The consumer's check, RFC 7301 section 3.2: the server selects from the offered protocols. The engine has
+        /// recorded the selection before this call; one outside the offer fails the handshake here, at the ServerHello
+        /// (TLS 1.2) or EncryptedExtensions (TLS 1.3), with a fatal illegal_parameter alert.
+        /// </summary>
+        public override void ProcessServerExtensions(IDictionary<int, byte[]> serverExtensions)
+        {
+            base.ProcessServerExtensions(serverExtensions);
+            EnsureOfferedProtocol();
+        }
+
+        // Same condition, alert and detail text as TurboTlsClient.EnsureOfferedProtocol.
+        private void EnsureOfferedProtocol()
+        {
+            var selected = m_context?.SecurityParameters?.ApplicationProtocol;
+            if (selected == null || !RejectUnofferedAlpn)
+            {
+                return;
+            }
+
+            foreach (var protocol in _alpnProtocols)
+            {
+                if (selected.Equals(ProtocolName.AsUtf8Encoding(protocol)))
+                {
+                    return;
+                }
+            }
+
+            throw new TlsFatalAlert(
+                AlertDescription.illegal_parameter,
+                "server selected application protocol '" + selected.GetUtf8Decoding() +
+                "', which the client did not offer (RFC 7301 section 3.2)");
+        }
+
         public override void NotifyHandshakeComplete()
         {
+            // As in the consumer: the engine calls ProcessServerExtensions only when the client sent extensions.
+            EnsureOfferedProtocol();
+
             base.NotifyHandshakeComplete();
 
             var context = m_context;

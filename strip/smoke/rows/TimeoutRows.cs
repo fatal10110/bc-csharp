@@ -14,9 +14,14 @@ namespace TurboSmoke
     /// TlsTimeoutException "Handshake timed out", at the first record after it expires: about 30 s with the harness
     /// default (slow row: run.sh --slow, strip.sh --smoke-slow) and 2 s in the variant every run has. A silent peer
     /// sends no record, so the handshake timeout never gets checked and only the socket ReceiveTimeout the harness
-    /// sets aborts it (turboHTTP must set it too: turboHTTP#142). The servers are raw-byte handlers: no TLS server
-    /// produces these cases.
+    /// sets aborts it. The servers are raw-byte handlers: no TLS server produces these cases.
     /// </summary>
+    /// <remarks>
+    /// These rows cover the library's blocking API only, which plan section 5 step 5 asks for. turboHTTP does not use
+    /// it (#81): it drives the engine non-blocking, where the handshake timeout is never checked, and its
+    /// provider enforces the handshake deadline (strip/roots/BouncyCastleTlsProvider.cs). Nothing here says anything
+    /// about that deadline.
+    /// </remarks>
     public sealed class TimeoutRows : SmokeRowGroup
     {
         // How late after the expected abort a row still passes (a loaded machine, thread start-up).
