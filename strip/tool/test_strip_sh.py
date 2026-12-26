@@ -82,6 +82,7 @@ class StripShTest(unittest.TestCase):
         executable(self.fake / "python3", FAKE_PYTHON)
         executable(self.fake / "dotnet", FAKE_DOTNET)
         executable(self.fake / "openssl", FAKE_OPENSSL)
+        executable(self.repo / "strip" / "smoke" / "run.sh", SMOKE)
         self.sysbin = t / "sysbin"
         self.sysbin.mkdir()
         for name in SYSTEM_TOOLS:
@@ -152,18 +153,17 @@ class StripShTest(unittest.TestCase):
         r = self.run_sh("--report", "--set", "min")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.tools(), ["closure.py", "build.py stage", "rewrite.py", "rewrite.py", "rewrite.py",
-                                        "reflection.py", "build.py build", "package.py"])
+                                        "reflection.py", "build.py build", "run.sh", "package.py"])
         calls = self.calls()
         self.assertNotIn("--report", calls[0].split())
         self.assertIn("--set min", calls[0])
         self.assertEqual(calls[5], f"reflection.py --lib {self.work}/rewritten/lib")
         self.assertIn("--set min", calls[6])
         self.assertIn("--report", calls[6].split())
-        self.assertIn("--base 7c9c8d5a12b6342529936f08899cdb752280d538", calls[7])
-        self.assertIn("--roots-sha 3856398f548d1c41158567148647df1317e12740", calls[7])
-        self.assertNotIn("--smoke", calls[7])
+        self.assertIn("--base 7c9c8d5a12b6342529936f08899cdb752280d538", calls[8])
+        self.assertIn("--roots-sha 3856398f548d1c41158567148647df1317e12740", calls[8])
+        self.assertIn(f"--smoke {self.work}/smoke-results.md", calls[8])
         self.assertTrue((self.work / "rewritten" / "lib" / "_TurboNamespaceStubs.cs").is_file())
-        self.assertIn("no strip/smoke/run.sh yet", r.stdout)
 
     def test_enforce_clean_passes(self):
         r = self.run_sh()
@@ -181,7 +181,7 @@ class StripShTest(unittest.TestCase):
         r = self.run_sh("--report", FAKE_CLOSURE_FAILS="1", FAKE_RC_build="1")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.tools()[-1], "package.py")
-        self.assertIn("report: 2 failing step(s)", r.stdout)
+        self.assertIn("report: 3 failing step(s)", r.stdout)
         # The package says it is not for handover (package.py --smoke embeds the note).
         note = self.work / "report-note.md"
         self.assertIn(f"--smoke {note}", self.calls()[-1])
@@ -221,7 +221,7 @@ class StripShTest(unittest.TestCase):
     def test_tool_errors_are_fatal_in_report(self):
         for env, tools in (({"FAKE_RC_closure": "3"}, 1), ({"FAKE_RC_closure": "2"}, 1),
                            ({"FAKE_RC_reflection": "2"}, 6), ({"FAKE_RC_reflection": "3"}, 6),
-                           ({"FAKE_RC_build": "3"}, 7), ({"FAKE_RC_stage": "2"}, 2), ({"FAKE_RC_package": "1"}, 8)):
+                           ({"FAKE_RC_build": "3"}, 7), ({"FAKE_RC_stage": "2"}, 2), ({"FAKE_RC_package": "1"}, 9)):
             with self.subTest(env=env):
                 self.log.unlink(missing_ok=True)
                 r = self.run_sh("--report", **env)
@@ -240,7 +240,6 @@ class StripShTest(unittest.TestCase):
     # --- smoke hook ---
 
     def test_smoke_hook_runs_when_builds_clean_and_feeds_package(self):
-        executable(self.repo / "strip" / "smoke" / "run.sh", SMOKE)
         r = self.run_sh()
         self.assertEqual(r.returncode, 0, r.stderr)
         calls = self.calls()
@@ -250,7 +249,6 @@ class StripShTest(unittest.TestCase):
         self.assertIn(f"--smoke {self.work}/smoke-results.md", calls[-1])
 
     def test_smoke_slow_is_opt_in(self):
-        executable(self.repo / "strip" / "smoke" / "run.sh", SMOKE)
         self.assertEqual(self.run_sh().returncode, 0)
         smoke = next(c for c in self.calls() if c.startswith("run.sh"))
         self.assertNotIn("--slow", smoke)
@@ -261,7 +259,6 @@ class StripShTest(unittest.TestCase):
         self.assertIn(f"--slow {self.work}/dll/TurboBC.min.dll", smoke)
 
     def test_smoke_failure_and_skip(self):
-        executable(self.repo / "strip" / "smoke" / "run.sh", SMOKE)
         r = self.run_sh(FAKE_RC_smoke="1")
         self.assertEqual(r.returncode, 1)
         self.assertIn("FAIL strip.sh: smoke suite failed", r.stderr)
@@ -271,21 +268,45 @@ class StripShTest(unittest.TestCase):
         self.assertFalse(any(c.startswith("run.sh") for c in self.calls()))
         self.assertIn("REPORT strip.sh: smoke skipped", r.stdout)
 
+    def test_missing_or_non_executable_smoke_hook_is_a_fail_check(self):
+        # #88: enforce must not end "clean" and package a tree whose mandatory smoke suite never ran.
+        hook = self.repo / "strip" / "smoke" / "run.sh"
+        message = "strip.sh: smoke not run: strip/smoke/run.sh is missing or not executable"
+        for state, change in (("not executable", lambda: hook.chmod(0o644)), ("missing", hook.unlink)):
+            change()
+            with self.subTest(state=state):
+                self.log.unlink(missing_ok=True)
+                self.work = Path(self.tmp.name) / f"work-enforce-{state}"
+                r = self.run_sh()
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("FAIL " + message, r.stderr)
+                self.assertNotIn("package.py", self.tools())
+                self.work = Path(self.tmp.name) / f"work-report-{state}"
+                r = self.run_sh("--report")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn("REPORT " + message, r.stdout)
+                self.assertEqual(self.tools()[-1], "package.py")
+                self.assertIn("- smoke not run", (self.work / "report-note.md").read_text())
+
     def test_smoke_needs_openssl_3(self):
-        executable(self.repo / "strip" / "smoke" / "run.sh", SMOKE)
         r = self.run_sh(FAKE_SSL="LibreSSL 3.3.6")
         self.assertEqual(r.returncode, 3)
         self.assertIn("needs OpenSSL 3.x", r.stderr)
 
 
 class ModeBitTest(unittest.TestCase):
-    def test_strip_sh_is_executable_in_git(self):
-        r = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "strip/strip.sh"],
-                           capture_output=True, text=True)
+    def check_executable_in_git(self, rel):
+        r = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", rel], capture_output=True, text=True)
         if r.returncode != 0 or not r.stdout:
             self.skipTest("not a git checkout")
         self.assertTrue(r.stdout.startswith("100755 "), r.stdout)
-        self.assertTrue(os.stat(SCRIPT).st_mode & stat.S_IXUSR)
+        self.assertTrue(os.stat(REPO / rel).st_mode & stat.S_IXUSR)
+
+    def test_strip_sh_is_executable_in_git(self):
+        self.check_executable_in_git("strip/strip.sh")
+
+    def test_smoke_run_sh_is_executable_in_git(self):
+        self.check_executable_in_git("strip/smoke/run.sh")
 
 
 if __name__ == "__main__":
