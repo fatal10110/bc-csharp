@@ -20,14 +20,18 @@ stand-in, against `TurboBC.netfx.dll` of a clean enforce run:
 | Reference set | Result |
 | --- | --- |
 | net471 reference assemblies 1.0.3 (today's set) | 16 errors: 15 CS0246 (`Memory<>`, `ReadOnlyMemory<>`, `ValueTask`), 1 CS0115 |
-| net471 plus the packages below | 3 errors, all CS0115 |
-| net48 reference assemblies 1.0.3 plus the packages below | the same 3 errors |
+| net471 plus the packages below | 3 declaration errors, all CS0115; 3 more in method bodies (below) |
+| net48 reference assemblies 1.0.3 plus the packages below | the same 3 + 3 errors |
 | Mono 6.8.0.105 class libraries (not reference assemblies) | 0 errors |
 
 - Packages added: System.Memory 4.6.3, System.Threading.Tasks.Extensions 4.6.3, Microsoft.Bcl.AsyncInterfaces
   8.0.0, System.Buffers 4.6.1, System.Runtime.CompilerServices.Unsafe 6.1.2.
-- The 3 errors are the overrides `ReadAsync(Memory<byte>, ..)`, `WriteAsync(ReadOnlyMemory<byte>, ..)` and
+- The 3 CS0115 errors are the overrides `ReadAsync(Memory<byte>, ..)`, `WriteAsync(ReadOnlyMemory<byte>, ..)` and
   `DisposeAsync()`. A package can add types, but not virtual members to the `Stream` of the referenced `mscorlib`.
+- They are declaration errors only: with them, csc does not report errors in method bodies. A scratch copy of the
+  stream without those 3 `override` keywords gives 3 other errors with the packages, on net471 and on net48, all
+  CS1501: the calls `_inner.ReadAsync(Memory<byte>, ..)` (`BouncyCastleTlsStream.cs` lines 181 and 596) and
+  `_inner.WriteAsync(ReadOnlyMemory<byte>, ..)` (line 889). The inner `Stream` has no such overloads either.
 - Mono came from the Ubuntu 24.04 packages `libmono-corlib4.5-dll`, `libmono-system4.0-cil` and
   `libmono-system-core4.0-cil` (6.8.0.105+dfsg-3.6ubuntu2), unpacked and not installed. The 681 rewritten
   library files compile against them with 0 errors too.
