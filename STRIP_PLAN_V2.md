@@ -69,7 +69,7 @@ certificate by default and sells chain/OCSP verification as an add-on.
 **Policy:**
 - Deny whole subsystems, not shared helpers. These helpers stay: `ParameterUtilities`, `DigestUtilities`,
   `math/binpoly`, `asn1/ocsp`, and the `crypto/operators/Default*` calculators.
-- Cut only where the deny list forces it, plus the behavioural cuts E1–E4, E7 and E14.
+- Cut only where the deny list forces it, plus the behavioural cuts E1–E4, E7, E14 and E15.
 - Make each cut at the call site. Turbo-owned files live in `crypto/src/turbo/`, namespace `Org.BouncyCastle.Turbo`,
   with an MIT header.
 - Every hunk carries a `// turbo-strip:` marker.
@@ -106,6 +106,7 @@ symbol, so none of these mismatches is exposed and E13 has no edits. The 11 guar
 sets (#51) were reverted to keep them off the rebase surface; a later capture that defines `*_OR_GREATER` brings
 them back through this rule. |
 | E14 | `crypto/modes/GCMBlockCipher.cs` (file name upper-case) `CreateGcmMultiplier` (`:49-54`); `tls/crypto/impl/bc/BcTlsCrypto.cs` `CreateAesEngine` (`:678`) | `CreateGcmMultiplier` always returns `new BasicGcmMultiplier()`. This is one internal line and avoids the `[Obsolete]` constructor. `CreateAesEngine` returns `AesUtilities.IsHardwareAccelerated ? AesUtilities.CreateEngine() : new AesLightEngine()`. |
+| E15 | `tls/TlsProtocol.cs` `ProcessHandshakeQueue`, `HandleAlertMessage`; `tls/crypto/impl/bc/BcTlsCertificate.cs` `SupportsKeyUsage` | **Engine behaviour on hostile records (#86).** (1) TLS 1.3 handshake bytes that follow a ServerHello, Finished or KeyUpdate in the same record fail with `unexpected_message` (RFC 8446 §5.1), a partial header included; Finished and KeyUpdate are refused before they take effect. Messages under one key may still share a record. (2) After TLS 1.3 is negotiated, a warning-level alert other than `close_notify` and `user_canceled` is an error alert (RFC 8446 §6). (3) A KeyUsage without content octets (`03 01 00`) is a `bad_certificate` instead of an `IndexOutOfRangeException`. Ignored records stay without a count bound; the journal entry `2026-12-e15-tls-engine-hostile.md` has the reason. Smoke rows `hostile-engine/*`. |
 
 **`deny.txt`.** Paths are relative to `crypto/src`, matched case-insensitively against files *added by the closure*.
 - Registries: `security/{Cipher,Signer,Generator,Agreement,Wrapper,Pbe,Kem}Utilities.cs`, `security/PublicKeyFactory.cs`,
@@ -257,6 +258,8 @@ strip/
      - explicit EC parameters are rejected via TLS and via `X509Certificate.GetPublicKey`.
      - a TLS 1.3 CertificateVerify whose `ecdsa_secp*` scheme names another curve than the key's (a P-384 leaf
        signing as 0x0403) → `illegal_parameter`; matching schemes and TLS 1.2 `ecdsa` with any hash still pass.
+     - TLS 1.3 handshake bytes after a key-changing message in the same record → `unexpected_message`, on the blocking
+       and the non-blocking API; flights coalesced or split under one key still pass (E15).
    - **Timeout** (only effective after the re-vendor, `ab4eb3d2`):
      - a custom server trickling one record every few seconds → abort at about 30 s;
      - a silent peer → aborted only by the socket `ReceiveTimeout`, which the harness sets (#142 requires it of
