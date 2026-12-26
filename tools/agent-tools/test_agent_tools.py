@@ -101,6 +101,18 @@ class StopBanner(Base):
         self.assertEqual(self.agent_env.cache_root(), self.state / ".cache")
 
 
+class MergePermission(unittest.TestCase):
+    """A lanewright lane ends merge_blocked unless the session's settings allow the merge call
+    for the repository the profile names."""
+
+    def test_settings_allow_the_merge_call_for_the_profile_repo(self):
+        root = HERE.parents[1]
+        repo = json.loads((root / ".lanewright/profile.json").read_text())["repo"]
+        settings = json.loads((root / ".claude/settings.json").read_text())
+        self.assertIn(f"Bash(gh api -X PUT repos/{repo}/pulls/*/merge *)",
+                      settings["permissions"]["allow"])
+
+
 class LookTool(Base):
     def test_batches_ranges_cs_and_rg(self):
         src = self.tmp / "src"
