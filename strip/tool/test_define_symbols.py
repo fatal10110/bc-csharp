@@ -6,8 +6,7 @@ import io
 import os
 import sys
 import tempfile
-import unittest
-from unittest import mock
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -94,7 +93,7 @@ class ClosureMainTest(unittest.TestCase):
         args = ["--src", "src", "--roots", "roots", "--deny", "deny.txt", "--budget", "budget.txt", "--work", "work"]
         args = [a if a.startswith("--") else os.path.join(self.base, a) for a in args]
         out = io.StringIO()
-        with mock.patch.object(c, "DotnetBuilder", FakeBuilder), contextlib.redirect_stdout(out):
+        with unittest.mock.patch.object(c, "DotnetBuilder", FakeBuilder), contextlib.redirect_stdout(out):
             rc = c.main(args + ["--defines", path, *extra])
         lines = out.getvalue().splitlines()
         return rc, [line for line in lines if line.startswith(("FAIL ", "REPORT "))]
@@ -107,6 +106,9 @@ class ClosureMainTest(unittest.TestCase):
                 self.assertEqual((rc, len(lines)), (1, 1), lines)
                 self.assertTrue(lines[0].startswith(f"FAIL [bad] defines {symbol}, "), lines[0])
                 self.assertIn("turbo/Kept.cs", lines[0])
+                recapture = symbol == "DEBUG"  # a Development build was captured: expecting it is no fix
+                self.assertEqual("capture the set again" in lines[0], recapture, lines[0])
+                self.assertEqual("EXPECTED_TESTED_SYMBOLS" in lines[0], not recapture, lines[0])
 
     def test_report_mode_logs_it(self):
         rc, lines = self.run_main("[bad]\nFROM_ELIF\n", "--report")

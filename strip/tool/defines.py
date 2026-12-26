@@ -153,9 +153,12 @@ def check_tested_symbols(sets, tested, expected=EXPECTED_TESTED_SYMBOLS):
         for symbol in sorted((set(defines) & set(tested)) - set(expected)):
             files = tested[symbol]
             more = f" and {len(files) - 3} more" if len(files) > 3 else ""
+            if symbol in LEAK_SUSPECTS:
+                advice = "capture the set again from a player build that is not a Development build"
+            else:
+                advice = "review the code it switches, then list it in EXPECTED_TESTED_SYMBOLS, strip/tool/defines.py"
             problems.append(
-                f"[{name}] defines {symbol}, which kept files test in #if: {', '.join(files[:3])}{more}"
-                " (review the code it switches, then list it in EXPECTED_TESTED_SYMBOLS, strip/tool/defines.py)"
+                f"[{name}] defines {symbol}, which kept files test in #if: {', '.join(files[:3])}{more} ({advice})"
             )
     return problems
 

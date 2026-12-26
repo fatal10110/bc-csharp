@@ -21,7 +21,8 @@ The strip output is the same for every define set as long as no set defines a sy
   of #84 plus `DEBUG`.
 - **`DEBUG` is not on the expected list.** `closure.py` reads only the captured sets, and the DEBUG variant is
   derived in `build.py`, so the variant passes without an exception. A captured set with `DEBUG` in it fails:
-  the captures are player builds.
+  the captures are player builds. For it (any `LEAK_SUSPECTS` symbol) the failure line asks for a new capture, not
+  for an entry on the expected list.
 - **`strip/roots` is not scanned.** Those are turboHTTP's files. `TurboTlsAuthentication.cs` tests
   `UNITY_ANDROID`, which both captured sets define on purpose. `crypto/src/turbo/` is kept code and is scanned.
 - **A fail check of `closure.py`, not a new `strip.sh` step.** It needs the kept list and the define file, which
