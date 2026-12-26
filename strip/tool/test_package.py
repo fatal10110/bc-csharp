@@ -201,6 +201,45 @@ class PackageTest(unittest.TestCase):
         self.assertIn("+class A { ``` }\n````", info, "fence longer than any backtick run")
         self.assertNotIn("PublicKeyFactory.cs b/", info)
 
+    def test_strip_info_records_the_strip_commit_and_a_dirty_tree(self):
+        out = self.tmp / "out"
+
+        def commit_line():
+            r = self.run_tool(out)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            info = (out / "STRIP_INFO.md").read_text(encoding="utf-8")
+            return next(line for line in info.splitlines() if line.startswith("- Strip commit:"))
+
+        clean = f"- Strip commit: `{self.new}`"
+        self.assertEqual(commit_line(), clean)
+        (self.repo / ".gitignore").write_text("ignored/\n", encoding="utf-8")
+        git(self.repo, "add", ".gitignore")
+        git(self.repo, "commit", "-q", "-m", "ignore")
+        clean = f"- Strip commit: `{git(self.repo, 'rev-parse', 'HEAD')}`"
+        (self.repo / "ignored").mkdir()
+        (self.repo / "ignored" / "x").write_text("x", encoding="utf-8")
+        self.assertEqual(commit_line(), clean, "ignored files (strip/work, strip/out) are not dirt")
+        (self.repo / SHADOW[0]).write_text("class B {}\n", encoding="utf-8")
+        self.assertTrue(commit_line().startswith(clean + " (tree not clean: 1 changed or untracked path(s)"))
+        (self.repo / "crypto/src/New.cs").write_text("class N {}\n", encoding="utf-8")
+        self.assertTrue(commit_line().startswith(clean + " (tree not clean: 2 changed or untracked path(s)"))
+
+    def test_cr_in_a_packaged_file_is_refused(self):
+        # #90: a core.autocrlf=true checkout must not give a different package.
+        crlf = self.lib / "tls/Crlf.cs"
+        for data in (EMPTY_CS.replace("\n", "\r\n"), "class A { }\r"):
+            crlf.write_bytes(data.encode("utf-8"))
+            r = self.run_tool(self.tmp / "out")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("CR line endings in 1 packaged file(s)", r.stderr)
+            self.assertIn("tls/Crlf.cs", r.stderr)
+        crlf.unlink()
+        self.license.write_bytes(LICENSE.replace(b"\n", b"\r\n"))
+        r = self.run_tool(self.tmp / "out")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("LICENSE.md", r.stderr)
+        self.assertFalse((self.tmp / "out").exists(), "refused before anything is written")
+
     def test_shadow_paths_checked_against_git_ls_files(self):
         git(self.repo, "mv", SHADOW[0], SHADOW[0].replace("PublicKeyFactory", "publicKeyFactory"))
         git(self.repo, "commit", "-q", "-m", "case")

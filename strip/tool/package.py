@@ -7,11 +7,14 @@ Writes, under --out:
                            md5("turbohttp-bc:" + relpath), relpath relative to Lib/, '/' separators)
   THIRD-PARTY-NOTICES.txt  the BC licence, the MIT licence of turbo-owned files, and every other
                            licence header found in the packaged files (to review by hand)
-  STRIP_INFO.md            BASE, ROOTS_SHA, cut list, per-directory counts, smoke results, shadow diff
+  STRIP_INFO.md            BASE, ROOTS_SHA, strip commit (HEAD of --repo, and whether its tree was clean),
+                           cut list, per-directory counts, smoke results, shadow diff
 
 Only Lib/, THIRD-PARTY-NOTICES.txt and STRIP_INFO.md are replaced; nothing else under --out is
 touched. The output depends only on the inputs: sorted walks, '\n' line endings, no timestamps
-and no absolute paths, so two runs give byte-identical files.
+and no absolute paths, so two runs give byte-identical files. The .cs files and LICENSE.md are copied
+byte for byte, so a CR in one of them (a checkout with core.autocrlf=true) is an error, never
+normalized: the package must not depend on the checkout's line endings (#90).
 """
 
 import argparse
@@ -118,6 +121,16 @@ def collect_sources(lib_src):
     if leftover:
         raise PackageError("Org.BouncyCastle token not rewritten in: " + ", ".join(leftover[:10]))
     return files
+
+
+def check_line_endings(lib_src, files, license_path):
+    """No packaged file may hold a CR: the copies are verbatim, so it would come from the checkout (#90)."""
+    bad = [rel for rel in files if b"\r" in (Path(lib_src) / rel).read_bytes()]
+    if b"\r" in Path(license_path).read_bytes():
+        bad.append(LICENSE_NAME)
+    if bad:
+        raise PackageError(f"CR line endings in {len(bad)} packaged file(s) (check out with core.autocrlf=false): "
+                           + ", ".join(bad[:10]))
 
 
 def build_lib(lib_src, files, license_path, lib_out):
@@ -272,12 +285,21 @@ def shadow_diff(repo, old_base, new_base):
     )  # fmt: skip
 
 
+def strip_commit(repo):
+    """(HEAD of repo, number of changed or untracked paths). Untracked files count: closure.py reads the
+    working tree, so an untracked source can be packaged. Ignored files do not."""
+    head = git(repo, "rev-parse", "--verify", "HEAD^{commit}").strip()
+    status = git(repo, "--no-optional-locks", "status", "--porcelain", "--no-renames", "--untracked-files=all")
+    return head, len(status.splitlines())
+
+
 def fence(text):
     longest = max((len(m.group(0)) for m in re.finditer(r"`+", text)), default=0)
     return "`" * max(3, longest + 1)
 
 
-def info_text(base, roots_sha, old_base, files, cuts, smoke, diff):
+def info_text(base, roots_sha, commit, dirty, old_base, files, cuts, smoke, diff):
+    tree = f" (tree not clean: {dirty} changed or untracked path(s), so this commit alone may not reproduce it)"
     out = [
         "# STRIP_INFO",
         "",
@@ -285,6 +307,7 @@ def info_text(base, roots_sha, old_base, files, cuts, smoke, diff):
         "",
         f"- BASE: `{base}`",
         f"- ROOTS_SHA: `{roots_sha}`",
+        f"- Strip commit: `{commit}`{tree if dirty else ''}",
         f"- Packaged `.cs` files: {len(files)}",
         "",
         "## Cut list",
@@ -331,7 +354,9 @@ def package(lib_src, out, license_path, base, roots_sha, repo, old_base=None, sm
     if lib_src == lib_out or lib_out in lib_src.parents or lib_src in lib_out.parents:
         raise PackageError("the rewritten tree and the output Lib/ must not overlap")
     files = collect_sources(lib_src)
+    check_line_endings(lib_src, files, license_path)
     diff = shadow_diff(repo, old_base, base)
+    commit, dirty = strip_commit(repo)
     smoke = Path(smoke_path).read_bytes().decode("utf-8").replace("\r\n", "\n") if smoke_path else None
     check_turbo_headers(lib_src, files)
     headers = scan_licence_headers(lib_src, files)
@@ -342,7 +367,7 @@ def package(lib_src, out, license_path, base, roots_sha, repo, old_base=None, sm
         shutil.rmtree(lib_out)
     build_lib(lib_src, files, license_path, lib_out)
     write_text(out / NOTICES_NAME, notices_text(license_path, headers))
-    write_text(out / INFO_NAME, info_text(base, roots_sha, old_base, files, cuts, smoke, diff))
+    write_text(out / INFO_NAME, info_text(base, roots_sha, commit, dirty, old_base, files, cuts, smoke, diff))
     return files, headers
 
 
@@ -356,7 +381,8 @@ def main(argv=None):
     ap.add_argument("--old-base", help="previous BASE on a bump; the shadow diff is OLDBASE..BASE (default: BASE)")
     ap.add_argument("--smoke", help="smoke results file to embed (default: 'Not run.')")
     ap.add_argument("--license", default=str(repo_default / LICENSE_NAME), help="bc-csharp LICENSE.md")
-    ap.add_argument("--repo", default=str(repo_default), help="git repository for ls-files and the shadow diff")
+    ap.add_argument("--repo", default=str(repo_default),
+                    help="this repository's checkout, for ls-files, the shadow diff and the strip commit")
     args = ap.parse_args(argv)
     try:
         files, headers = package(
