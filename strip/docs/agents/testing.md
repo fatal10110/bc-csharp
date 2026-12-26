@@ -70,6 +70,15 @@ The probe project lives on the Windows host at `E:\turbo-strip-probe` (WSL:
 - **Defines and player compile:**
   `run.sh <log> -executeMethod TurboStripProbe.Capture -out 'E:\turbo-strip-probe\x.txt' -targets StandaloneWindows64,Android,iOS`.
   The exact csc defines are in `proj/Library/Bee/artifacts/*/TurboHTTP.Transport.BouncyCastle.rsp`.
+- **Current glue at the .NET Framework API level (`NET_Unity_4_8`): unverified (Unity).**
+  - The last recorded Unity compile at that level used turboHTTP `3856398f`, before the non-blocking
+    `BouncyCastleTlsStream.cs`. No Unity compile of the vendored `Lib/` plus the glue at the current
+    `ROOTS_SHA` is recorded.
+  - The gate does not show it either: the `[netframework]` set builds against the net471 reference
+    assemblies and compiles a stand-in, `strip/roots/BouncyCastleTlsStream.net471.cs`, instead of the stream.
+    `strip/journal/2026-12-netframework-consumer-refs.md` says why.
+  - After a Unity compile at that level, replace this entry with the Unity version, the turboHTTP commit, the
+    targets and the result.
 - **TLS tests (PlayMode):** `runtests.sh <name> 'TurboHTTP\.Tests\.Transport\.(Tls|Http1\.RawSocketTransportProxyTunnel)'`.
   - These are real handshakes through BC.
   - They need `run.sh <log> -executeMethod TurboStripProbe.SetDefines -defines TURBOHTTP_INTEGRATION_TESTS`.
