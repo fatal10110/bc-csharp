@@ -48,10 +48,11 @@ namespace TurboSmoke
                 {
                     throw new InvalidDataException("the first record is not a ClientHello");
                 }
-                ClientHello clientHello = ClientHello.Parse(new MemoryStream(hello, 4, hello.Length - 4), null);
+                using var helloBody = new MemoryStream(hello, 4, hello.Length - 4);
+                ClientHello clientHello = ClientHello.Parse(helloBody, null);
 
                 byte[] serverHello = ServerHelloMessage(clientHello, renegotiationInfo);
-                var flight = new MemoryStream();
+                using var flight = new MemoryStream();
                 flight.Write(serverHello, 0, serverHello.Length);
                 flight.Write(serverHello, 0, serverHello.Length);
                 WriteHandshakeRecord(stream, flight.ToArray());
@@ -112,11 +113,11 @@ namespace TurboSmoke
                 TlsExtensionsUtilities.AddExtendedMasterSecretExtension(extensions);
             }
             var random = new byte[32]; // no RFC 8446 4.1.3 downgrade sentinel
-            var body = new MemoryStream();
+            using var body = new MemoryStream();
             new ServerHello(ProtocolVersion.TLSv12, random, TlsUtilities.EmptyBytes,
                 CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, extensions).Encode(null, body);
 
-            var message = new MemoryStream();
+            using var message = new MemoryStream();
             TlsUtilities.WriteUint8(HandshakeType.server_hello, message);
             TlsUtilities.WriteUint24((int)body.Length, message);
             body.WriteTo(message);
@@ -125,7 +126,7 @@ namespace TurboSmoke
 
         private static void WriteHandshakeRecord(Stream stream, byte[] fragment)
         {
-            var record = new MemoryStream();
+            using var record = new MemoryStream();
             TlsUtilities.WriteUint8(ContentType.handshake, record);
             TlsUtilities.WriteVersion(ProtocolVersion.TLSv12, record);
             TlsUtilities.WriteUint16(fragment.Length, record);
