@@ -1,0 +1,57 @@
+{
+  "repo": "fatal10110/bc-csharp",
+  "root": ".",
+  "base": "strip-v2",
+  "branch": "wf/{slug}",
+  "requiredChecks": ["ci"],
+  "gates": ["ci", "threads"],
+  "toolsDir": "tools/agent-tools",
+  "skills": {
+    "dir": ".claude/skills",
+    "implement": "bcstrip-issue",
+    "review": "bcstrip-pr-review",
+    "fixComments": "bcstrip-pr-review-comments"
+  },
+  "models": {
+    "brief": "sonnet",
+    "merge": "haiku",
+    "coord": "haiku",
+    "deliver": "haiku",
+    "scout": "haiku",
+    "runner": "haiku"
+  },
+  "helpers": {
+    "cs-scout": {
+      "describe": "locate C# code in a given worktree (read-only): declarations, callers, implementations; name the area to search (crypto/src/<area>, crypto/test/src/<area> or strip/); returns file:line with one line each.",
+      "role": "scout",
+      "task": "Locate the C# code the question asks about, in the worktree it names (read-only): rg -n -w with -g '*.cs' bounded to the area the question names (crypto/src/<area>, crypto/test/src/<area> or strip/; never all of crypto/src, never pqc/ unless named), and python3 {{tools}}/look.py --root <worktree> cs:PATH:Type.Member for declarations. Report file:line locations with one line each on what is there; no file dumps."
+    },
+    "rfc-researcher": {
+      "describe": "one batched protocol or spec investigation (TLS RFC 8446/5246/6066/7301/8422, X.509 RFC 5280, RSA RFC 8017, EdDSA/X25519 RFC 8032/7748) against STRIP_PLAN_V2.md and the code. Put the whole question in one request.",
+      "agentType": "rfc-researcher",
+      "perLane": 1,
+      "task": "Investigate the protocol or platform question as one batched report. Sources, in order: the RFC/spec text (fetch https://www.rfc-editor.org/rfc/rfcNNNN.txt with WebFetch, or the official spec page), <worktree>/STRIP_PLAN_V2.md, and the code the question names. Cite RFC section numbers and quote at most one sentence per rule; cite file:line for code. Say MUST/SHOULD/MAY precisely and what the client must do on violation (which alert, abort vs ignore, reject the key or certificate)."
+    }
+  },
+  "commitTrailer": "Co-Authored-By: Claude <noreply@anthropic.com>",
+  "prFooter": "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+  "metrics": true,
+  "metricsCommands": {
+    "check.sh": "(^|[\\s;&(])(\\./)?(\\S*/)?tools/ci/check\\.sh(\\s|$)",
+    "strip.sh": "(^|[\\s;&(])(\\./)?(\\S*/)?strip/strip\\.sh(\\s|$)",
+    "dotnet-test": "(^|[\\s;&(])(\\S+=\\S+ )*dotnet test\\s"
+  },
+  "text": {
+    "checks": "@prompts/checks.md",
+    "env": "@prompts/env.md",
+    "brief": "@prompts/brief.md",
+    "implement": "@prompts/implement.md",
+    "review": "@prompts/review.md",
+    "conflict": "Journal files (strip/journal/) never conflict in substance: keep both sides. Never rebase and never force-push the lane branch: merge origin/{{base}} into it.",
+    "merge": "@prompts/merge.md",
+    "pr": "@prompts/pr.md",
+    "implOverrides": "- bcstrip-issue's `check.sh --full` step and its project-status.md and CLAUDE.md updates do not apply in a lane: the TEST SCOPE block decides what to run (`--full` only when the lane note asks), and lanes edit neither file.",
+    "stopTools": "python3 {{tools}}/look.py prints \"### STOP\" for a stopping run (it asks `lw stopcheck`).",
+    "preflight": "No upstream bump is in progress or planned during the run (a bump rebases {{base}} and the owner force-pushes it; CLAUDE.md section 3). `./tools/ci/check.sh` is green on a clean origin/{{base}} worktree (it needs the .NET 8 SDK, Python 3 and OpenSSL 3.x), and CI on {{base}} is green (`gh api 'repos/{{repo}}/actions/runs?branch={{base}}&per_page=3' --jq '.workflow_runs[]|{name,conclusion,head_sha}'`): the ruleset requires the `ci` check, and a red base holds every merge."
+  }
+}

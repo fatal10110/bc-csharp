@@ -2,8 +2,7 @@
 # Local quality gate for strip-v2. CI runs the same steps (.github/workflows/ci.yml).
 #
 #   tools/ci/check.sh            fast: whitespace format of changed C#, strip.sh enforce run
-#   tools/ci/check.sh --full     also actionlint, shellcheck, turbo NUnit tests, Python tool tests,
-#                                waves simulation
+#   tools/ci/check.sh --full     also actionlint, shellcheck, turbo NUnit tests, Python tool tests
 #   tools/ci/check.sh --fix      apply whitespace formatting instead of verifying it
 #
 # Build step: `strip/strip.sh` in enforce mode (#30): deny hits, the budget, unresolved references,
@@ -12,7 +11,7 @@
 # edge cuts, so the fast gate does not build the whole library. --full does, at net6.0, to run the
 # turbo NUnit tests: crypto/src plus crypto/test minus strip/upstream-tests-exclude.txt.
 #
-# Needs: python3, dotnet 8 SDK, git. Optional (--full): actionlint, shellcheck, node.
+# Needs: python3, dotnet 8 SDK, git. Optional (--full): actionlint, shellcheck.
 # CHECK_BASE (default origin/strip-v2) is what "changed C#" is diffed against.
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
@@ -104,9 +103,6 @@ if [ "$full" = 1 ]; then
       python3 -m unittest discover -s "$d" -p 'test_*.py' -q || fail "$d tests"
     fi
   done
-  step "waves orchestration simulation"
-  if command -v node >/dev/null; then node .claude/skills/bcstrip-waves/waves_sim.mjs >/dev/null || fail "waves_sim"
-  else echo "skip: node not installed"; fi
 fi
 
 if [ "$status" = 0 ]; then echo "check.sh: OK"; else echo "check.sh: FAILED"; fi

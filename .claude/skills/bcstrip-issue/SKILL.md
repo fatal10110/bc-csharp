@@ -6,16 +6,16 @@ description: >
   failing smoke/KAT/tool test first, implement (edge cut, turbo-owned file or tooling), run the
   local gates, apply both specialist rubrics, add the strip journal entry, and open a PR against
   strip-v2 that closes the issue. Use when the user says "implement #N", "do E5", "pick up
-  <issue>" in bc-csharp, or when a bcstrip-waves lane prompt names this skill. Do not use for
+  <issue>" in bc-csharp, or when a lanewright lane prompt names this skill. Do not use for
   reviewing a PR (bcstrip-pr-review), answering review comments (bcstrip-pr-review-comments),
-  or multi-issue fan-out (bcstrip-waves).
+  or multi-issue fan-out (the lanewright plugin, `.lanewright/README.md`).
 ---
 
 # bc-csharp strip-v2 issue implementation
 
 Repository rules live in `CLAUDE.md` (scoped guides in `strip/docs/agents/`); nothing here repeats
-them — read the sections and guides your change touches. A bcstrip-waves prompt overrides this file on test scope, worktree
-commands and GitHub tooling.
+them — read the sections and guides your change touches. A lanewright prompt overrides this file on
+test scope, worktree commands and GitHub tooling.
 
 ## Authority
 
@@ -62,7 +62,7 @@ Every change answers three questions in the PR body, from evidence:
    git -C <repo> worktree add ../bc-csharp-worktrees/issue-<n>-<slug> -b wf/issue-<n>-<slug> origin/strip-v2
    ```
 
-   (bcstrip-waves lanes use `wave_mail.py worktree` instead.)
+   (lanewright lanes use `lw worktree` instead.)
 5. **Test first.** Add the check that fails on the old code: a smoke/KAT row under `strip/smoke/`
    for library behavior, a `strip/tool/test_*.py` or `tools/agent-tools/test_*.py` case for
    tooling. Deterministic only; hostile direction for security fixes (oversize, malformed,
@@ -75,7 +75,7 @@ Every change answers three questions in the PR body, from evidence:
 
    ```bash
    cd <worktree> && ./tools/ci/check.sh            # format of changed C#, strip/library build
-   cd <worktree> && ./tools/ci/check.sh --full     # before opening the PR: + actionlint, shellcheck, turbo NUnit, tool tests, waves sim
+   cd <worktree> && ./tools/ci/check.sh --full     # before opening the PR: + actionlint, shellcheck, turbo NUnit, tool tests
    cd <worktree> && strip/strip.sh --report        # once the tooling exists; smoke when present
    ```
 
@@ -87,7 +87,7 @@ Every change answers three questions in the PR body, from evidence:
    a follow-up issue.
 9. **Journal.** Add `strip/journal/YYYY-MM-<issue-slug>.md` (what, files, decisions, deferred
    items, how verified). Update `strip/docs/agents/project-status.md` when status changes and
-   `CLAUDE.md` only when a rule changes, and neither in a bcstrip-waves lane.
+   `CLAUDE.md` only when a rule changes, and neither in a lanewright lane.
 10. **Deliver.**
     - Audit `git diff origin/strip-v2...`: only in-scope files; every acceptance item maps to a hunk
       or a check.
