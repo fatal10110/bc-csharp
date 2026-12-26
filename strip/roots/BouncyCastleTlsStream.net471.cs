@@ -1,14 +1,13 @@
 // The [netframework] set's stand-in for BouncyCastleTlsStream.cs (defines.NET471_ONLY_ROOTS, #75). The consumer
 // file overrides Stream.ReadAsync(Memory<byte>, ..) and WriteAsync(ReadOnlyMemory<byte>, ..) and uses ValueTask,
 // which Unity's Mono BCL has at the .NET Framework API level and the net471 reference assemblies that set builds
-// against do not. This file gives BouncyCastleTlsProvider.cs the two members it uses, so the other consumer files
+// against do not. This file gives BouncyCastleTlsProvider.cs the three members it uses, so the other consumer files
 // still compile against TurboBC.netfx.dll; the real stream's Bouncy Castle surface (TlsClientProtocol's
 // non-blocking members, which carry no #if) is compiled by the netstandard2.1 sets. Never executed, every member
 // throws; hand-maintained with the consumer file.
 
 using System;
 using System.IO;
-using System.Threading;
 using System.Threading.Tasks;
 using Org.BouncyCastle.Tls;
 
@@ -23,7 +22,9 @@ namespace TurboHTTP.Transport.BouncyCastle
             throw new NotSupportedException(Message);
         }
 
-        internal Task HandshakeAsync(TlsClient client, CancellationToken ct) => throw new NotSupportedException(Message);
+        internal Task HandshakeAsync(TlsClient client) => throw new NotSupportedException(Message);
+
+        internal void Abort() => throw new NotSupportedException(Message);
 
         public override bool CanRead => throw new NotSupportedException(Message);
         public override bool CanSeek => throw new NotSupportedException(Message);
