@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X PUT repos/fatal10110/bc-csharp/pulls/*/merge *)"
+    ]
+  }
+}
