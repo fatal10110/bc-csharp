@@ -107,7 +107,9 @@ def tfm_for_set(name):
 # (CS0246 Memory<>/ValueTask), so that set compiles BouncyCastleTlsStream.net471.cs instead: a stand-in with
 # the members BouncyCastleTlsProvider.cs uses, so the other consumer files still compile there. The real
 # stream's Bouncy Castle surface is TlsClientProtocol's non-blocking members, which have no #if, so the
-# netstandard2.1 sets check it.
+# netstandard2.1 sets check it. Packages that add Memory<> and ValueTask do not replace the stand-in: they cannot
+# add the virtual members to Stream (CS0115). Probed reference sets: strip/journal/2026-12-netframework-consumer-refs.md
+# (#92).
 NET471_EXCLUDED_ROOTS = frozenset({"BouncyCastleTlsStream.cs"})
 NET471_ONLY_ROOTS = frozenset({"BouncyCastleTlsStream.net471.cs"})
 
