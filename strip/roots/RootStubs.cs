@@ -1,17 +1,30 @@
 // Stand-ins for the turboHTTP and Unity types the consumer files in strip/roots use outside Bouncy
-// Castle (STRIP_PLAN_V2.md section 4). They mirror turboHTTP Runtime/Transport/Tls/*.cs,
-// Runtime/Transport/Internal/AbandonableTask.cs and
-// Runtime/Transport/BouncyCastle/AndroidTrustManagerVerifier.cs at strip/ROOTS_SHA, signatures only,
-// and compile both in the closure and as a separate assembly against each rewritten DLL (section 5
+// Castle (STRIP_PLAN_V2.md section 4). They mirror turboHTTP Runtime/Core/TlsBackend.cs,
+// Runtime/Transport/Tls/*.cs, Runtime/Transport/Internal/AbandonableTask.cs and TransportBufferPool.cs,
+// and Runtime/Transport/BouncyCastle/AndroidTrustManagerVerifier.cs at strip/ROOTS_SHA, signatures
+// only, and compile both in the closure and as a separate assembly against each rewritten DLL (section 5
 // step 3c). Nothing here runs: the certificate verifier, the name matcher, the host-name helpers, the
-// abandonable wait and the Android bridge throw if called, so a stub can never stand in for the real
-// check (decision A, chain validation outside BC).
+// abandonable wait, the buffer pool and the Android bridge throw if called, so a stub can never stand
+// in for the real check (decision A, chain validation outside BC).
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Authentication;
 using System.Threading;
 using System.Threading.Tasks;
+using TurboHTTP.Core;
+
+namespace TurboHTTP.Core
+{
+    // Runtime/Core/TlsBackend.cs
+    public enum TlsBackend
+    {
+        Auto = 0,
+        SslStream = 1,
+        BouncyCastle = 2,
+    }
+}
 
 namespace TurboHTTP.Transport.Tls
 {
@@ -22,6 +35,45 @@ namespace TurboHTTP.Transport.Tls
         bool IsAlpnSupported();
 
         string ProviderName { get; }
+    }
+
+    // Runtime/Transport/Tls/IBuiltInTlsProvider.cs
+    internal interface IBuiltInTlsProvider
+    {
+        TlsBackend Backend { get; }
+    }
+
+    // Runtime/Transport/Tls/ITlsBufferedInput.cs
+    internal interface ITlsBufferedInput
+    {
+        bool HasBufferedInput { get; }
+    }
+
+    // Runtime/Transport/Tls/TlsHandshakeTimeout.cs: the member TurboTlsClient uses.
+    internal static class TlsHandshakeTimeout
+    {
+        internal const int DefaultMillis = 30000;
+    }
+
+    // Runtime/Transport/Tls/TlsFailureCategory.cs
+    public enum TlsFailureCategory
+    {
+        Certificate = 0,
+        Negotiation = 1,
+        PlatformCapability = 2,
+        Configuration = 3,
+    }
+
+    // Runtime/Transport/Tls/TlsHandshakeException.cs
+    public sealed class TlsHandshakeException : AuthenticationException
+    {
+        public TlsHandshakeException(TlsFailureCategory category, string message, Exception innerException = null)
+            : base(message, innerException)
+        {
+            Category = category;
+        }
+
+        public TlsFailureCategory Category { get; }
     }
 
     public sealed class TlsResult
@@ -112,10 +164,8 @@ namespace TurboHTTP.Transport.Tls
     {
         internal static bool Matches(
             string host,
-            bool hasSubjectAltName,
             IReadOnlyList<string> dnsNames,
-            IReadOnlyList<byte[]> ipAddresses,
-            IReadOnlyList<string> commonNames)
+            IReadOnlyList<byte[]> ipAddresses)
         {
             throw new NotSupportedException("RootStubs: TlsCertificateNameMatcher is a compile-time stand-in");
         }
@@ -124,7 +174,8 @@ namespace TurboHTTP.Transport.Tls
 
 namespace TurboHTTP.Transport.Internal
 {
-    // Runtime/Transport/Internal/AbandonableTask.cs: the members BouncyCastleTlsProvider uses (#79, turboHTTP#344).
+    // Runtime/Transport/Internal/AbandonableTask.cs: the members BouncyCastleTlsProvider and
+    // BouncyCastleTlsStream use (#79, turboHTTP#344).
     internal static class AbandonableTask
     {
         internal static Task WaitAsync(Task task, CancellationToken ct, IDisposable abandonedResource = null)
@@ -135,6 +186,30 @@ namespace TurboHTTP.Transport.Internal
         internal static Task<T> WaitAsync<T>(Task<T> task, CancellationToken ct, IDisposable abandonedResource = null)
         {
             throw new NotSupportedException("RootStubs: AbandonableTask is a compile-time stand-in");
+        }
+
+        internal static void Observe(Task task)
+        {
+            throw new NotSupportedException("RootStubs: AbandonableTask is a compile-time stand-in");
+        }
+    }
+
+    // Runtime/Transport/Internal/TransportBufferPool.cs
+    internal static class TransportBufferPool
+    {
+        internal static byte[] Rent(int minimumLength)
+        {
+            throw new NotSupportedException("RootStubs: TransportBufferPool is a compile-time stand-in");
+        }
+
+        internal static void Return(byte[] array, bool clearArray)
+        {
+            throw new NotSupportedException("RootStubs: TransportBufferPool is a compile-time stand-in");
+        }
+
+        internal static void Abandon(byte[] array)
+        {
+            throw new NotSupportedException("RootStubs: TransportBufferPool is a compile-time stand-in");
         }
     }
 }
