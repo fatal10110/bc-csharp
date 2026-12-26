@@ -13,14 +13,14 @@
 #               the consumer files + RootStubs + roots-extra against it (build.py build); with
 #               [netstandard21] also its DEBUG variant (#58: + DEBUG TRACE, Unity Editor and
 #               Development builds; derived in defines.py, not a set of unity-defines.txt)
-#   5 smoke     hook: strip/smoke/run.sh when present and executable (#23 fills it); every row on the
-#               release DLLs, the curve, KAT and registry rows on the DEBUG DLL
+#   5 smoke     hook: strip/smoke/run.sh (#23); every row on the release DLLs, the curve, KAT and
+#               registry rows on the DEBUG DLL. Missing or not executable is a fail check (#88)
 #   6 package   strip/out: Lib/ + .meta, LICENSE.md, THIRD-PARTY-NOTICES.txt, STRIP_INFO.md (package.py)
 #   7 hand over strip/out/ to turboHTTP#141; this script never writes into turboHTTP.
 #
 # Enforce mode (default) stops with exit 1 at the first failing step: a closure fail check (deny hit,
 # budget overrun, unresolved errors, ...), a reflection symbol in the Lib, a compile error in a build,
-# a failing smoke hook.
+# a missing, non-executable or failing smoke hook.
 # --report logs those (REPORT lines) and goes on to package. Usage errors exit 2; a missing
 # prerequisite, a tool error or a restore/build failure without compile errors exits 3 in both modes.
 #
@@ -194,7 +194,7 @@ esac
 step "5 smoke"
 smoke_results=""
 if [ ! -x strip/smoke/run.sh ]; then
-  echo "no strip/smoke/run.sh yet (#23): smoke not run"
+  check_failed "smoke not run: strip/smoke/run.sh is missing or not executable"
 elif [ "$builds_clean" != 1 ]; then
   check_failed "smoke skipped: not every build is clean"
 else

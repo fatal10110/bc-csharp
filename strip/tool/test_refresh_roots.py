@@ -148,6 +148,34 @@ class RefreshTest(unittest.TestCase):
         (self.roots / "TurboTlsClient.cs").unlink()
         self.assertEqual(len(refresh_roots.check_digests(self.strip)), 2)
 
+    def test_check_reports_lag_and_writes_nothing(self):
+        self.assertEqual(self.refresh().returncode, 0)
+
+        def snapshot():
+            return {p: p.read_bytes() for root in (self.strip, self.turbo / CONSUMER_DIR)
+                    for p in root.rglob("*") if p.is_file()}
+
+        # Content, not commit ids: a commit that leaves the consumer files alone is no lag.
+        extra = self.turbo / CONSUMER_DIR / "Extra.cs"
+        extra.write_bytes(b"namespace Y { }\n")
+        git(self.turbo, "commit", "-q", "-am", "unrelated")
+        r = self.refresh("--check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("roots are current", r.stdout)
+        client = self.turbo / CONSUMER_DIR / "TurboTlsClient.cs"
+        client.write_bytes(CLIENT + b"// new\r\n")
+        git(self.turbo, "commit", "-q", "-am", "client")
+        before = snapshot()
+        r = self.refresh("--check")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"ROOTS_SHA {self.head}, turboHTTP HEAD {git(self.turbo, 'rev-parse', 'HEAD')}", r.stdout)
+        self.assertEqual([line for line in r.stdout.splitlines() if line.startswith("differs:")],
+                         ["differs: TurboTlsClient.cs"])
+        self.assertEqual(self.refresh("--check", "--rev", self.head).returncode, 0)
+        r = run("--check", "--turbohttp", self.tmp / "none", "--strip-dir", self.strip)
+        self.assertEqual(r.returncode, 2, "an error is not a lag")
+        self.assertEqual(snapshot(), before)
+
     def test_only_consumer_files_copied_and_hand_files_kept(self):
         self.assertEqual(self.refresh().returncode, 0)
         self.assertEqual(sorted(p.name for p in self.roots.iterdir()),
