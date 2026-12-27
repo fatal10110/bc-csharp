@@ -69,7 +69,7 @@ certificate by default and sells chain/OCSP verification as an add-on.
 **Policy:**
 - Deny whole subsystems, not shared helpers. These helpers stay: `ParameterUtilities`, `DigestUtilities`,
   `math/binpoly`, `asn1/ocsp`, and the `crypto/operators/Default*` calculators.
-- Cut only where the deny list forces it, plus the behavioural cuts E1–E4, E7, E14 and E15.
+- Cut only where the deny list forces it, plus the behavioural cuts E1–E4, E7 and E14–E16.
 - Make each cut at the call site. Turbo-owned files live in `crypto/src/turbo/`, namespace `Org.BouncyCastle.Turbo`,
   with an MIT header.
 - Every hunk carries a `// turbo-strip:` marker.
@@ -107,6 +107,7 @@ sets (#51) were reverted to keep them off the rebase surface; a later capture th
 them back through this rule. |
 | E14 | `crypto/modes/GCMBlockCipher.cs` (file name upper-case) `CreateGcmMultiplier` (`:49-54`); `tls/crypto/impl/bc/BcTlsCrypto.cs` `CreateAesEngine` (`:678`) | `CreateGcmMultiplier` always returns `new BasicGcmMultiplier()`. This is one internal line and avoids the `[Obsolete]` constructor. `CreateAesEngine` returns `AesUtilities.IsHardwareAccelerated ? AesUtilities.CreateEngine() : new AesLightEngine()`. |
 | E15 | `tls/TlsProtocol.cs` `ProcessRecord`, `ProcessHandshakeQueue`, `HandleAlertMessage`; `tls/crypto/impl/bc/BcTlsCertificate.cs` `SupportsKeyUsage` | **Engine behaviour on hostile records (#86, #102).** (1) TLS 1.3 handshake bytes that follow a ServerHello, Finished or KeyUpdate in the same record fail with `unexpected_message` (RFC 8446 §5.1), a partial header included; Finished and KeyUpdate are refused before they take effect. Messages under one key may still share a record. (2) After TLS 1.3 is negotiated, a warning-level alert other than `close_notify` and `user_canceled` is an error alert (RFC 8446 §6). (3) A KeyUsage without content octets (`03 01 00`) is a `bad_certificate` instead of an `IndexOutOfRangeException`. (4) After TLS 1.3 is negotiated, an application_data or alert record between the fragments of one handshake message fails with `unexpected_message` (RFC 8446 §5.1); an error alert still surfaces as the alert received, and `close_notify` still closes. TLS 1.2 is unchanged (RFC 5246 §6.2.1 allows interleaving). Ignored records stay without a count bound; the journal entry `2026-12-e15-tls-engine-hostile.md` has the reason, `2026-12-e15-handshake-fragment-interleave.md` has item 4. Smoke rows `hostile-engine/*`. |
+| E16 | `util/Platform.cs` `GetEnvironmentVariable` (`:15`) | **No library setting from the environment (#85).** Returns `null`, so a process-wide variable such as `…Org.BouncyCastle.Rsa.AllowUnsafeModulus` cannot relax a limit or a parsing rule. This one place covers both kept readers: `Properties.GetProperty` and the static constructor of `Pkcs1Encoding` (its legacy `…Pkcs1.Strict` variable). Thread properties still override. Smoke rows `environment-overrides/*`. |
 
 **`deny.txt`.** Paths are relative to `crypto/src`, matched case-insensitively against files *added by the closure*.
 - Registries: `security/{Cipher,Signer,Generator,Agreement,Wrapper,Pbe,Kem}Utilities.cs`, `security/PublicKeyFactory.cs`,

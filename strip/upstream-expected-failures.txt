@@ -131,3 +131,7 @@ E5 Org.BouncyCastle.Tls.Tests.TlsTestCase.TLS13_GoodOptionalCertReqDeclined
 # its first failing sub-test: now "RSA modulus size out of range" (its 1024-bit RSA test certificates);
 # the later sub-tests call cert.Verify, which throws by design.
 E8/A Org.BouncyCastle.Tests.CertTest.TestFunction
+
+# E16 (#85), no plan decision: Platform.GetEnvironmentVariable returns null, so the variable this test sets
+# no longer limits the stream. ConfigureMaxLimitViaProperties (thread property) still passes.
+E16 Org.BouncyCastle.Asn1.Tests.StreamLimitTest.ConfigureMaxLimitViaEnvironment

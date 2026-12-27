@@ -14,16 +14,9 @@ namespace Org.BouncyCastle.Utilities
 
         internal static string GetEnvironmentVariable(string variable)
         {
-            try
-            {
-                return Environment.GetEnvironmentVariable(variable);
-            }
-            catch (System.Security.SecurityException)
-            {
-                // We don't have the required permission to read this environment variable,
-                // which is fine, just act as if it's not set
-                return null;
-            }
+            // turbo-strip: E16 no environment lookup: a process-wide variable must not relax a limit or a parsing rule
+            // (#85); thread properties still override
+            return null;
         }
 
         internal static int IndexOf(string source, char value)
