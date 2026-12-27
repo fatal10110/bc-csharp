@@ -7,15 +7,18 @@ using BaseTls = Org.BouncyCastle.Tls;
 namespace TurboSmoke
 {
     /// <summary>
-    /// #86: what the protocol engine does with record sequences only a hostile (or odd) server sends; the servers are
-    /// in SmokeHostileEngineServers. E15 cuts:
+    /// #86, #102: what the protocol engine does with record sequences only a hostile (or odd) server sends; the
+    /// servers are in SmokeHostileEngineServers. E15 cuts:
     /// (1) TLS 1.3 handshake bytes after a message that changes the receiving key (ServerHello, Finished, KeyUpdate)
     /// in the same record fail with unexpected_message (RFC 8446 5.1), whole message or a partial header, while
     /// flights that share one key may still be coalesced or split at any byte;
     /// (2) a TLS 1.3 warning alert other than close_notify and user_canceled is an error alert (RFC 8446 6);
-    /// (3) a KeyUsage without any bit octet (03 01 00) is a bad_certificate.
+    /// (3) a KeyUsage without any bit octet (03 01 00) is a bad_certificate;
+    /// (4) a TLS 1.3 record of another type between the fragments of a handshake message fails with unexpected_message
+    /// (RFC 8446 5.1), except that an error alert surfaces as the alert received and close_notify closes. TLS 1.2
+    /// allows interleaving (RFC 5246 6.2.1).
     /// The "tolerated" rows record input that stays ignored without a count bound (the journal entry has the bound
-    /// that makes it acceptable). Item 1 rows run on the blocking and the non-blocking API.
+    /// that makes it acceptable). Item 1 and 4 rows run on the blocking and the non-blocking API.
     /// </summary>
     public sealed class HostileEngineRows : SmokeRowGroup
     {
@@ -40,6 +43,7 @@ namespace TurboSmoke
                 string suffix = nonBlocking ? "-nonblocking" : "-blocking";
                 AddKeyChangeRows(rows, nonBlocking, suffix);
                 AddCoalescedRows(rows, nonBlocking, suffix);
+                AddInterleavedRows(rows, nonBlocking, suffix);
             }
 
             // Item 2, TLS 1.3 alerts: an error alert is one whatever its level says.
@@ -95,7 +99,8 @@ namespace TurboSmoke
                         protocol => protocol.SendKeyUpdate()))
                     {
                         SmokeTlsClient client = CreateClient();
-                        AssertUnexpectedMessage(() => Echo(host, client, nonBlocking), client);
+                        AssertUnexpectedMessage(() => Echo(host, client, nonBlocking),
+                            "handshake bytes across a key change");
                         SmokeAssert.Equal("1.3", client.NegotiatedVersion, "version (the handshake completes first)");
                         host.Join();
                     }
@@ -122,6 +127,61 @@ namespace TurboSmoke
             }
         }
 
+        /// <summary>Item 4: a record of another type while a handshake message is incomplete.</summary>
+        private static void AddInterleavedRows(SmokeRows rows, bool nonBlocking, string suffix)
+        {
+            byte[] ticket = SmokeHostileEngineServers.NewSessionTicket;
+            byte[] userCanceled = WarningAlert(AlertDescription.user_canceled);
+
+            // After the handshake. The application data is the echo the client waits for, so an engine that accepts the
+            // sequence completes the row's exchange instead of failing on the content.
+            foreach (int split in new[] { PartialHeader, ticket.Length / 2 })
+            {
+                string inside = split == PartialHeader ? "-in-header" : "-in-body";
+                rows.Add("interleave-tls13-application-data" + inside + "-rejected" + suffix,
+                    () => AssertInterruptedRejected(split, ContentType.application_data, Ping, nonBlocking));
+                rows.Add("interleave-tls13-user-canceled" + inside + "-rejected" + suffix,
+                    () => AssertInterruptedRejected(split, ContentType.alert, userCanceled, nonBlocking));
+                rows.Add("interleave-tls13-half-alert" + inside + "-rejected" + suffix,
+                    () => AssertInterruptedRejected(split, ContentType.alert, new[] { userCanceled[0] }, nonBlocking));
+            }
+
+            // An error alert is reported as received, whatever its level; close_notify still closes cleanly.
+            foreach (byte level in new[] { AlertLevel.warning, AlertLevel.fatal })
+            {
+                rows.Add("interleave-tls13-error-alert-level-" + level + "-received" + suffix,
+                    () => AssertAlertReceived(protocol => protocol.SendInterrupted(ticket, PartialHeader,
+                        ContentType.alert, new[] { level, (byte)AlertDescription.internal_error }),
+                        AlertDescription.internal_error, nonBlocking));
+            }
+            rows.Add("interleave-tls13-close-notify-closes" + suffix, () => AssertInterruptedCloses(nonBlocking));
+
+            // During the handshake: between the records of one flight.
+            rows.Add("interleave-tls13-flight-user-canceled-rejected" + suffix, () => AssertHandshakeRejected(
+                new EngineServer(Key.Value, true), new CoalescedFlights(3)
+                {
+                    Tls13 = true,
+                    Between = (wire, cipher) => cipher.Emit(ContentType.alert, userCanceled)
+                }, nonBlocking));
+            rows.Add("interleave-tls13-flight-change-cipher-spec-accepted" + suffix, () => AssertEcho(
+                new EngineServer(Key.Value, true), new CoalescedFlights(3)
+                {
+                    Tls13 = true,
+                    Between = (wire, cipher) => wire.WritePlain(ContentType.change_cipher_spec, new byte[] { 1 })
+                }, null, nonBlocking));
+            rows.Add("interleave-tls12-flight-user-canceled-accepted" + suffix, () => AssertEcho(
+                new EngineServer(Key.Value, false), new CoalescedFlights(3)
+                {
+                    Between = (wire, cipher) => wire.WritePlain(ContentType.alert, userCanceled)
+                }, null, nonBlocking));
+
+            // TLS 1.2 after the handshake: the echo arrives inside a HelloRequest. It stays incomplete, because the
+            // client's no_renegotiation answer to a whole one ends the BASE server.
+            rows.Add("interleave-tls12-application-data-accepted" + suffix, () => AssertEcho(
+                new EngineServer(Key.Value, false), new EngineScript(),
+                protocol => protocol.Wire.Cipher.Emit(ContentType.handshake, new byte[PartialHeader]), nonBlocking));
+        }
+
         private static byte[] WarningAlert(short description) =>
             new[] { (byte)AlertLevel.warning, (byte)description };
 
@@ -135,28 +195,76 @@ namespace TurboSmoke
             using (SmokeServerHost host = SmokeHostileEngineServers.Start(server, script))
             {
                 SmokeTlsClient client = CreateClient();
-                AssertUnexpectedMessage(() => Echo(host, client, nonBlocking), client);
+                AssertUnexpectedMessage(() => Echo(host, client, nonBlocking), "forbidden records in the handshake");
                 // Set by NotifyHandshakeComplete: the client never reported the handshake as complete.
                 SmokeAssert.True(client.NegotiatedVersion == null, "the handshake completed before it failed");
                 host.Join();
             }
         }
 
-        private static void AssertUnexpectedMessage(Action body, SmokeTlsClient client)
+        /// <summary>A NewSessionTicket after the handshake, interrupted by one record.</summary>
+        private static void AssertInterruptedRejected(int split, short contentType, byte[] content, bool nonBlocking)
         {
-            TlsFatalAlert alert = SmokeAssert.Throws<TlsFatalAlert>(body, "handshake bytes across a key change");
+            using (SmokeServerHost host = SmokeHostileEngineServers.Start(new EngineServer(Key.Value, true),
+                new EngineScript(), protocol => protocol.SendInterrupted(SmokeHostileEngineServers.NewSessionTicket,
+                    split, contentType, content)))
+            {
+                SmokeTlsClient client = CreateClient();
+                AssertUnexpectedMessage(() => Echo(host, client, nonBlocking), "record inside a handshake message");
+                SmokeAssert.Equal("1.3", client.NegotiatedVersion, "version (the handshake completes first)");
+                host.Join();
+            }
+        }
+
+        /// <summary>close_notify inside a NewSessionTicket: the client reads the end of the stream. The server's result
+        /// is not checked, its last record may meet a closed socket.</summary>
+        private static void AssertInterruptedCloses(bool nonBlocking)
+        {
+            using (SmokeServerHost host = SmokeHostileEngineServers.Start(new EngineServer(Key.Value, true),
+                new EngineScript(), protocol => protocol.SendInterrupted(SmokeHostileEngineServers.NewSessionTicket,
+                    PartialHeader, ContentType.alert, WarningAlert(AlertDescription.close_notify))))
+            {
+                var data = new byte[1];
+                int read;
+                if (nonBlocking)
+                {
+                    using (var connection = SmokeNonBlockingConnection.Connect(SmokeServerHost.Address, host.Port,
+                        CreateClient()))
+                    {
+                        read = connection.Read(data, 0, data.Length);
+                    }
+                }
+                else
+                {
+                    using (SmokeConnection connection = SmokeClient.Connect(SmokeServerHost.Address, host.Port,
+                        CreateClient()))
+                    {
+                        read = connection.Stream.Read(data, 0, data.Length);
+                    }
+                }
+                SmokeAssert.Equal(0, read, "bytes read after close_notify");
+                host.Join();
+            }
+        }
+
+        private static void AssertUnexpectedMessage(Action body, string what)
+        {
+            TlsFatalAlert alert = SmokeAssert.Throws<TlsFatalAlert>(body, what);
             SmokeAssert.Equal(AlertDescription.GetText(AlertDescription.unexpected_message),
                 AlertDescription.GetText(alert.AlertDescription), "alert (" + SmokeRunner.Describe(alert) + ")");
         }
 
-        private static void AssertAlertFatal(short description)
+        private static void AssertAlertFatal(short description) => AssertAlertReceived(
+            protocol => protocol.Wire.Cipher.Emit(ContentType.alert, WarningAlert(description)), description, true);
+
+        private static void AssertAlertReceived(Action<EngineServerProtocol> afterHandshake, short description,
+            bool nonBlocking)
         {
             using (SmokeServerHost host = SmokeHostileEngineServers.Start(new EngineServer(Key.Value, true),
-                new EngineScript(),
-                protocol => protocol.Wire.Cipher.Emit(ContentType.alert, WarningAlert(description))))
+                new EngineScript(), afterHandshake))
             {
                 TlsFatalAlertReceived received = SmokeAssert.Throws<TlsFatalAlertReceived>(
-                    () => Echo(host, CreateClient(), true), "TLS 1.3 warning alert " + description);
+                    () => Echo(host, CreateClient(), nonBlocking), "TLS 1.3 alert " + description);
                 SmokeAssert.Equal(description, received.AlertDescription, "alert received");
                 host.Join();
             }
