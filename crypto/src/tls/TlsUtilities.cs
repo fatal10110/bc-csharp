@@ -2381,6 +2381,11 @@ namespace Org.BouncyCastle.Tls
                 SignatureAndHashAlgorithm algorithm = SignatureScheme.GetSignatureAndHashAlgorithm(signatureScheme);
                 VerifySupportedSignatureAlgorithm(supportedAlgorithms, algorithm, AlertDescription.illegal_parameter);
 
+                // turbo-strip: E5 rsa_pkcs1_* is offered for certificates and TLS 1.2 only; a TLS 1.3
+                // CertificateVerify must use RSASSA-PSS for RSA keys (RFC 8446 4.2.3, 4.4.3).
+                if (algorithm.Signature == SignatureAlgorithm.rsa)
+                    throw new TlsFatalAlert(AlertDescription.illegal_parameter);
+
                 Tls13Verifier verifier = certificate.CreateVerifier(signatureScheme);
 
                 byte[] header = GetCertificateVerifyHeader(contextString);
