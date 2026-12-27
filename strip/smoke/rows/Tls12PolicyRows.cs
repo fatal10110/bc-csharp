@@ -10,6 +10,14 @@ namespace TurboSmoke
     /// HelloRequest after the handshake is answered with a no_renegotiation warning, with no new ClientHello
     /// (RFC 5246 7.2.2, 7.4.1.1). Servers: <see cref="SmokeTls12PolicyServers"/>.
     /// </summary>
+    /// <remarks>
+    /// Extended master secret policy (owner decision, #87): the client offers extended_master_secret and ACCEPTS a
+    /// TLS 1.2 server that does not answer it. RFC 7627 5.2 leaves that to the client: it aborts only if it does not
+    /// wish to interoperate with legacy servers. Such a session is open to the key synchronization of RFC 7627
+    /// section 1, which is harmful with session resumption, renegotiation, client authentication or key material
+    /// used for application-level authentication (5.4). The consumer has no resumption, no renegotiation and no
+    /// client certificates, and exports no key material. Revisit the decision if it gains one of them.
+    /// </remarks>
     public sealed class Tls12PolicyRows : SmokeRowGroup
     {
         private const string HandshakeFailure = "alert fatal(2) handshake_failure(40)";
@@ -26,6 +34,12 @@ namespace TurboSmoke
                 AssertServerHello(false, AlertDescription.handshake_failure, HandshakeFailure);
             }, 30000);
             rows.Add("tls12-hello-request-post-handshake", HelloRequestIsRefused, 30000);
+            rows.Add("tls12-no-ems", () =>
+            {
+                // Control first: a server that supports the extension negotiates it with the same client.
+                AssertExtendedMasterSecret(true, "extended_master_secret offered, negotiated");
+                AssertExtendedMasterSecret(false, "extended_master_secret offered, not negotiated");
+            }, 30000);
         }
 
         private static void AssertServerHello(bool renegotiationInfo, short expected, string expectedOnWire)
@@ -68,6 +82,27 @@ namespace TurboSmoke
                 AssertServerFinished(host, "");
                 SmokeAssert.Equal("data, hello_request sent, alert warning(1) no_renegotiation(100), data, "
                     + "alert warning(1) close_notify(0)", log.ToString(), "what the server saw");
+            }
+        }
+
+        /// <summary>A full handshake and an echo. Both sides derive the master secret from their own view of the
+        /// negotiation, so the Finished messages verify only if the client agrees with what the server logs.</summary>
+        private static void AssertExtendedMasterSecret(bool supported, string expectedLog)
+        {
+            string context = "server " + (supported ? "with" : "without") + " extended_master_secret: ";
+            byte[] ping = Encoding.ASCII.GetBytes("ping");
+            var log = new SmokeServerLog();
+            using (SmokeServerHost host = SmokeTls12PolicyServers.StartExtendedMasterSecret(supported, log))
+            {
+                SmokeTlsClient client = CreateClient();
+                using (SmokeConnection connection = SmokeClient.Connect(SmokeServerHost.Address, host.Port, client))
+                {
+                    SmokeAssert.Equal("1.2", client.NegotiatedVersion, context + "version");
+                    connection.Stream.Write(ping, 0, ping.Length);
+                    SmokeAssert.Equal(ping, Read(connection, ping.Length), context + "echo");
+                }
+                AssertServerFinished(host, context);
+                SmokeAssert.Equal(expectedLog, log.ToString(), context + "what the server saw");
             }
         }
 

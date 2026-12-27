@@ -21,7 +21,8 @@ namespace TurboSmoke
 
     /// <summary>
     /// #87: servers for the TLS 1.2 policy rows, on the upstream BASE library (server side): a raw ServerHello with
-    /// or without renegotiation_info, and a TlsServerProtocol that sends a HelloRequest after the handshake.
+    /// or without renegotiation_info, a TlsServerProtocol that sends a HelloRequest after the handshake, and a server
+    /// with or without extended_master_secret.
     /// </summary>
     public static class SmokeTls12PolicyServers
     {
@@ -92,6 +93,13 @@ namespace TurboSmoke
                     protocol.Close();
                 }
             }, IoTimeoutMillis);
+
+        /// <summary>
+        /// A TLS 1.2 echo server that answers the client's extended_master_secret, or ignores it like a server that
+        /// predates RFC 7627. The log has whether the client offered it and whether the finished handshake used it.
+        /// </summary>
+        public static SmokeServerHost StartExtendedMasterSecret(bool supported, SmokeServerLog log) =>
+            SmokeServerHost.StartTls(new ExtendedMasterSecretServer(P256.Value, supported, log), null, IoTimeoutMillis);
 
         private static void ReadMessage(TlsServerProtocol protocol, SmokeServerLog log)
         {
@@ -172,6 +180,36 @@ namespace TurboSmoke
 
             public override void NotifyAlertReceived(short alertLevel, short alertDescription) =>
                 _log.AddAlert(alertLevel, alertDescription);
+        }
+
+        private sealed class ExtendedMasterSecretServer : SmokeTlsServer
+        {
+            private readonly bool _supported;
+            private readonly SmokeServerLog _log;
+
+            internal ExtendedMasterSecretServer(SmokeServerKey key, bool supported, SmokeServerLog log)
+                : base(key)
+            {
+                _supported = supported;
+                _log = log;
+                Versions = Tls12Only;
+            }
+
+            public override bool ShouldUseExtendedMasterSecret() => _supported;
+
+            public override void ProcessClientExtensions(IDictionary<int, byte[]> clientExtensions)
+            {
+                base.ProcessClientExtensions(clientExtensions);
+                _log.Add("extended_master_secret "
+                    + (TlsExtensionsUtilities.HasExtendedMasterSecretExtension(clientExtensions) ? "" : "not ")
+                    + "offered");
+            }
+
+            public override void NotifyHandshakeComplete()
+            {
+                base.NotifyHandshakeComplete();
+                _log.Add(m_context.SecurityParameters.IsExtendedMasterSecret ? "negotiated" : "not negotiated");
+            }
         }
 
         private sealed class HelloRequestProtocol : TlsServerProtocol
