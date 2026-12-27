@@ -142,6 +142,15 @@ namespace TurboSmoke
 
         /// <summary>Sends KeyUpdate(update_not_requested) and moves the sending keys on (RFC 8446 4.6.3).</summary>
         public void SendKeyUpdate() => Send13KeyUpdate(false);
+
+        /// <summary>Sends the handshake <paramref name="message"/> cut in two after <paramref name="split"/> bytes,
+        /// with a record of another type between the two records (RFC 8446 5.1 forbids it).</summary>
+        public void SendInterrupted(byte[] message, int split, short contentType, byte[] content)
+        {
+            Wire.Cipher.Emit(ContentType.handshake, SmokeHostileEngineServers.Slice(message, 0, split));
+            Wire.Cipher.Emit(contentType, content);
+            Wire.Cipher.Emit(ContentType.handshake, SmokeHostileEngineServers.Slice(message, split, message.Length));
+        }
     }
 
     /// <summary>The server's transport. The record layer writes one record per Write call; plaintext records go to
@@ -419,12 +428,16 @@ namespace TurboSmoke
             _flight.Add(fragment);
             if (fragment[0] == HandshakeType.server_hello_done)
             {
-                Send(part => wire.WritePlain(ContentType.handshake, part));
+                Send(part => wire.WritePlain(ContentType.handshake, part), () => Between?.Invoke(wire, null));
             }
         }
 
         /// <summary>Set for a TLS 1.3 server.</summary>
         public bool Tls13 { get; set; }
+
+        /// <summary>Writes something between two records of a flight; the cipher is null in a plaintext (TLS 1.2)
+        /// flight. With 3 records the first cut is inside the Certificate message, by far the longest one.</summary>
+        public Action<EngineWire, EngineCipher> Between { get; set; }
 
         public override void OnEncrypt(EngineWire wire, EngineCipher cipher, short contentType, byte[] plaintext)
         {
@@ -441,17 +454,21 @@ namespace TurboSmoke
             _flight.Add(plaintext);
             if (plaintext[0] == HandshakeType.key_update || plaintext[0] == HandshakeType.finished)
             {
-                Send(part => cipher.Emit(ContentType.handshake, part));
+                Send(part => cipher.Emit(ContentType.handshake, part), () => Between?.Invoke(wire, cipher));
             }
         }
 
-        private void Send(Action<byte[]> write)
+        private void Send(Action<byte[]> write, Action between)
         {
             byte[] all = SmokeHostileEngineServers.Concat(_flight.ToArray());
             Coalesced = Math.Max(Coalesced, _flight.Count);
             _flight.Clear();
             for (int i = 0; i < _records; i++)
             {
+                if (i > 0)
+                {
+                    between();
+                }
                 write(SmokeHostileEngineServers.Slice(all, all.Length * i / _records,
                     all.Length * (i + 1) / _records));
             }

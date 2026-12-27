@@ -535,12 +535,20 @@ namespace Org.BouncyCastle.Tls
             {
                 m_alertQueue.AddData(buf, off, len);
                 ProcessAlertQueue();
+                // turbo-strip: E15 after the alert, so that an error alert is still reported as received
+                if (!m_closed)
+                {
+                    CheckHandshakeMessageNotInterrupted();
+                }
                 break;
             }
             case ContentType.application_data:
             {
                 if (!m_appDataReady)
                     throw new TlsFatalAlert(AlertDescription.unexpected_message);
+
+                // turbo-strip: E15
+                CheckHandshakeMessageNotInterrupted();
 
                 m_applicationDataQueue.AddData(buf, off, len);
                 //ProcessApplicationDataQueue();
@@ -583,6 +591,15 @@ namespace Org.BouncyCastle.Tls
             default:
                 throw new TlsFatalAlert(AlertDescription.unexpected_message);
             }
+        }
+
+        // turbo-strip: E15 RFC 8446 5.1: no other record between the records of one handshake message. The queue holds
+        // bytes between records only while a message is incomplete. RFC 5246 6.2.1 lets TLS 1.2 interleave.
+        /// <exception cref="IOException"/>
+        private void CheckHandshakeMessageNotInterrupted()
+        {
+            if (m_handshakeQueue.Available > 0 && IsTlsV13Negotiated())
+                throw new TlsFatalAlert(AlertDescription.unexpected_message, "Record inside a handshake message");
         }
 
         /// <exception cref="IOException"/>
