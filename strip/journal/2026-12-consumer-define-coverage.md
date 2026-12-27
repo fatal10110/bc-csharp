@@ -13,8 +13,11 @@ being true.
   `UNITY_ANDROID` and not `UNITY_EDITOR`, so both compile it. No consumer code is left that only another platform
   compiles, so a Linux standalone set would add no Bouncy Castle call to the closure. The hand-written roots have
   no conditional.
-- **Library files.** No captured set defines a symbol that a kept file tests in `#if`
-  (`2026-12-define-symbol-gate.md`), so a platform symbol does not change the library code.
+- **Library files.** The kept files test only the 14 framework symbols of #84 (`NET*_OR_GREATER`,
+  `NETCOREAPP*_OR_GREATER`, `NETSTANDARD*_OR_GREATER`) and `DEBUG` in `#if`; `closure.py` prints them on every run.
+  None is a `UNITY_*` or other platform symbol, so another platform cannot change the library code. Also, no
+  captured set defines any of the 15, which `check_tested_symbols` checks (`2026-12-define-symbol-gate.md`). That
+  check covers the captured sets only: a platform symbol in a kept file would show in the printed list, not fail.
 
 A branch for another platform (`#if UNITY_STANDALONE_LINUX`, or an `#else` on the Android block) would end this: its
 Bouncy Castle calls would be missing from the closure, and turboHTTP would fail to compile or link on that platform
