@@ -12,6 +12,8 @@
   captured set; build.py builds it, the closure does not see it.
 - ``tested_symbols`` / ``check_tested_symbols``: no captured set defines a symbol that a kept file tests
   in ``#if``, except ``EXPECTED_TESTED_SYMBOLS`` (#84; a closure.py fail check).
+- ``uncompiled_branches`` / ``check_root_branches``: every ``#if`` branch of a root is compiled by a captured
+  set, so the closure sees the Bouncy Castle calls in it (#84; a closure.py fail check).
 - ``roots_for_set``: the roots a set compiles; the net471 set swaps ``NET471_EXCLUDED_ROOTS`` for
   ``NET471_ONLY_ROOTS`` (#75).
 """
@@ -45,6 +47,8 @@ _SECTION = re.compile(r"^\[([A-Za-z0-9_.-]+)\]$")
 _SYMBOL = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CONDITION = re.compile(r"^\s*#\s*(?:if|elif)\b([^/]*)")  # a directive takes no comment but a trailing //
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_DIRECTIVE = re.compile(r"^\s*#\s*(if|elif|else|endif|define|undef)\b(.*)")
+_CONDITION_TOKEN = re.compile(r"\s*(&&|\|\||==|!=|[!()]|[^\W\d]\w*)")
 _CSC_LINE = re.compile(r"\bcsc(?:\.dll|\.exe)?\b.*\s[/-]noconfig\b", re.I)
 _DEFINE_SWITCH = re.compile(r"""(?:^|[\s"])[/-]d(?:efine)?:("[^"]*"|[^\s"]+)""")
 
@@ -161,6 +165,110 @@ def check_tested_symbols(sets, tested, expected=EXPECTED_TESTED_SYMBOLS):
                 advice = "review the code it switches, then list it in EXPECTED_TESTED_SYMBOLS, strip/tool/defines.py"
             problems.append(
                 f"[{name}] defines {symbol}, which kept files test in #if: {', '.join(files[:3])}{more} ({advice})"
+            )
+    return problems
+
+
+def evaluate_condition(condition, defines):
+    """The value of a C# #if/#elif condition when exactly `defines` are defined; DefineError if it does not parse."""
+    text = condition.split("//")[0].rstrip()
+    tokens, pos = [], 0
+    while pos < len(text):
+        m = _CONDITION_TOKEN.match(text, pos)
+        if not m:
+            raise DefineError(f"cannot parse the condition '{text.strip()}'")
+        tokens.append(m.group(1))
+        pos = m.end()
+    tokens.append(None)  # end of the condition
+
+    def accept(*wanted):
+        return tokens.pop(0) if tokens[0] in wanted else None
+
+    def either():
+        value = both()
+        while accept("||"):
+            value = both() or value
+        return value
+
+    def both():
+        value = equality()
+        while accept("&&"):
+            value = equality() and value
+        return value
+
+    def equality():
+        value = unary()
+        while operator := accept("==", "!="):
+            value = (value == unary()) == (operator == "==")
+        return value
+
+    def unary():
+        if accept("!"):
+            return not unary()
+        if accept("("):
+            value = either()
+            if not accept(")"):
+                raise DefineError(f"cannot parse the condition '{text.strip()}'")
+            return value
+        if tokens[0] is None or not _SYMBOL.match(tokens[0]):
+            raise DefineError(f"cannot parse the condition '{text.strip()}'")
+        symbol = tokens.pop(0)
+        return symbol == "true" or (symbol != "false" and symbol in defines)
+
+    result = either()
+    if tokens != [None]:
+        raise DefineError(f"cannot parse the condition '{text.strip()}'")
+    return result
+
+
+def uncompiled_branches(text, sets):
+    """[(line, directive)] for every #if/#elif/#else branch of a C# file that none of `sets` ({set: defines})
+    compiles; the branches nested in one are not listed again. DefineError when the directives cannot be followed:
+    unbalanced, a condition that does not parse, or a #define/#undef, which changes the symbols for one file.
+    Directives are read from the raw text, so one inside a block comment counts too."""
+    found = []
+    enclosing = []  # per open #if: [sets that compile the code around it, sets that took none of its branches yet]
+    active = set(sets)  # the sets that compile the current line
+    for no, line in enumerate(text.splitlines(), 1):
+        m = _DIRECTIVE.match(line)
+        if not m:
+            continue
+        keyword, condition = m.groups()
+        if keyword in ("define", "undef"):
+            raise DefineError(f"line {no}: #{keyword} is not supported here")
+        if keyword == "if":
+            enclosing.append([active, active])
+        elif not enclosing:
+            raise DefineError(f"line {no}: #{keyword} without #if")
+        around, left = enclosing[-1]
+        if keyword == "endif":
+            enclosing.pop()
+            active = around
+            continue
+        active = left if keyword == "else" else {s for s in left if evaluate_condition(condition, sets[s])}
+        enclosing[-1][1] = left - active
+        if not active and (around or len(enclosing) == 1):
+            found.append((no, line.strip()))
+    if enclosing:
+        raise DefineError("#if without #endif")
+    return found
+
+
+def check_root_branches(sets, roots):
+    """One message per #if branch of a root ({file: C# text}) that no captured set ({set: [defines]}) compiles,
+    counting only the sets that have the file in their build (roots_for_set)."""
+    problems = []
+    for name, text in sorted(roots.items()):
+        compiled_by = {s: defines for s, defines in sets.items() if roots_for_set(s, [name])}
+        try:
+            branches = uncompiled_branches(text, compiled_by)
+        except DefineError as e:
+            problems.append(f"{name}: cannot tell which #if branches the captured sets compile: {e}")
+            continue
+        for no, directive in branches:
+            problems.append(
+                f"{name}:{no}: no captured set compiles the branch '{directive}', so the closure does not see its "
+                "Bouncy Castle calls (capture a define set that does, strip/unity-defines.txt)"
             )
     return problems
 

@@ -69,8 +69,8 @@ class FakeBuilder:
         return set()
 
 
-class ClosureMainTest(unittest.TestCase):
-    """The wiring: closure.py reads the define file and the kept files, and fails."""
+class ClosureMainFixture(unittest.TestCase):
+    """closure.main on a small tree (also used by test_root_branches.py)."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -78,7 +78,7 @@ class ClosureMainTest(unittest.TestCase):
         self.base = tmp.name
         self.write("src/turbo/Kept.cs", KEPT)
         self.write("src/other/NotKept.cs", "#if NOT_KEPT\nclass N { }\n#endif\n")
-        self.write("roots/Root.cs", "#if UNITY_ANDROID && !UNITY_EDITOR\nclass R { }\n#endif\n")
+        self.write("roots/Root.cs", "#if UNITY_ANDROID || !UNITY_EDITOR\nclass R { }\n#endif\n")
         self.write("deny.txt", "nothing/**\n")
 
     def write(self, rel, text):
@@ -97,6 +97,10 @@ class ClosureMainTest(unittest.TestCase):
             rc = c.main(args + ["--defines", path, *extra])
         lines = out.getvalue().splitlines()
         return rc, [line for line in lines if line.startswith(("FAIL ", "REPORT "))]
+
+
+class ClosureMainTest(ClosureMainFixture):
+    """The wiring: closure.py reads the define file and the kept files, and fails."""
 
     def test_a_captured_symbol_that_a_kept_file_tests_fails_the_gate(self):
         for symbol in sorted(TESTED):  # DEBUG too: only the derived variant may define it
