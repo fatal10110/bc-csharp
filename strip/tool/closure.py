@@ -26,7 +26,8 @@ adds a file or a namespace. Seeds: the roots (files outside crypto/src) plus cry
 - Fail checks run at the fixpoint only (CHECKS): unresolved errors, a stalled loop, errors that
   only the pruned stubs cause, deny hits (one line per kept referrer), sweep errors no denied file
   explains, a budget overrun (strip/budget.txt; no cap while it is absent), a define set with a symbol
-  that a kept file tests in #if (#84, defines.py). `--report` logs failures instead of failing.
+  that a kept file tests in #if (#84, defines.py), an #if branch of a root that no captured set compiles
+  (#84, defines.py). `--report` logs failures instead of failing.
 
 Outputs in --work: closure_files.json (sorted crypto/src-relative paths), prov.json
 ({file: ["referrer:Name", ...]}, first referrers only), _TurboNamespaceStubs.cs, closure_report.json
@@ -412,6 +413,8 @@ class ClosureResult:
     budget: object = None  # strip/budget.txt cap, None while absent
     set_defines: dict = field(default_factory=dict)  # set -> its defines (#84)
     tested_symbols: dict = field(default_factory=dict)  # symbol -> kept files that test it in #if (#84)
+    captured_sets: dict = field(default_factory=dict)  # every captured set -> its defines, --set or not (#84)
+    root_texts: dict = field(default_factory=dict)  # root file -> its text (#84)
 
     def kept(self):
         return [f for f in self.files if f not in self.denied]
@@ -704,6 +707,10 @@ def check_tested_symbols(result):
     return defines_mod.check_tested_symbols(result.set_defines, result.tested_symbols)
 
 
+def check_root_branches(result):
+    return defines_mod.check_root_branches(result.captured_sets, result.root_texts)
+
+
 # Fail checks, run once at the fixpoint; each takes the ClosureResult and returns failure lines.
 CHECKS = [
     check_stalled,
@@ -714,17 +721,19 @@ CHECKS = [
     check_sweep_incomplete,
     check_budget,
     check_tested_symbols,
+    check_root_branches,
 ]
 
 
 def kept_tested_symbols(src, kept):
     """defines.tested_symbols of the kept crypto/src files. The roots are not scanned: they are turboHTTP's
-    files, whose #if on Unity platform symbols is theirs to choose."""
-    texts = {}
-    for rel in kept:
-        with open(os.path.join(src, rel), encoding="utf-8-sig", errors="replace") as f:
-            texts[rel] = f.read()
-    return defines_mod.tested_symbols(texts)
+    files, whose #if on Unity platform symbols is theirs to choose (check_root_branches covers them)."""
+    return defines_mod.tested_symbols({rel: read_source(os.path.join(src, rel)) for rel in kept})
+
+
+def read_source(path):
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        return f.read()
 
 
 def collect_seeds(src, seeds):
@@ -834,6 +843,8 @@ def main(argv=None):
 
     result.set_defines = sets
     result.tested_symbols = kept_tested_symbols(src, result.kept())
+    result.captured_sets = all_sets
+    result.root_texts = {resolver.display(p): read_source(p) for p in root_files}
 
     def dump(name, obj):
         with open(os.path.join(work, name), "w", encoding="utf-8") as f:
