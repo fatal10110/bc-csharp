@@ -18,7 +18,7 @@ map of it, not a replacement.
 
 ## strip-v2 additions
 
-- **Edge cuts E1–E15** (plan §3) are small commits on `strip-v2`, one per E-number or per issue
+- **Edge cuts E1–E16** (plan §3) are small commits on `strip-v2`, one per E-number or per issue
   E-range (#14 E2–E4, #19 E9–E12). Every hunk is marked `// turbo-strip:`.
 - **Turbo-owned code** lives in `crypto/src/turbo/` (`Org.BouncyCastle.Turbo`, MIT header).
   - `TurboKeyFactory` (E5) builds every peer key, from TLS and from `X509Certificate.GetPublicKey` (E8).
@@ -51,6 +51,8 @@ map of it, not a replacement.
    - Namespace stubs are written outside `crypto/src` and pruned at the fixpoint.
    - Then come the deny list, the referrer sweep (the complete list of kept files that reference a
      denied one) and the budget check.
+   - It fails when a define set contains a symbol a kept file tests in `#if`, and when a file in `roots/` has a
+     conditional branch that no define set compiles (#84).
 3. **Rewrite.** Replaces the whole token `Org.BouncyCastle` with
    `TurboHTTP.SecureProtocol.Org.BouncyCastle`. It covers usings, aliases, crefs and string keys.
    Then `reflection.py` scans the rewritten Lib (#77): any reflection symbol (`System.Reflection`,
