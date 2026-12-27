@@ -20,17 +20,18 @@ Last updated: 2026-12-27.
 - **Hand-over commit:** `4df803aa` (addendum 2 on turboHTTP#141).
 - **Changed since the hand-over:** four shipped files, `tls/TlsUtilities.cs` (E5, #83), `tls/TlsProtocol.cs`
   (E15, #86, #102), `tls/crypto/impl/bc/BcTlsCertificate.cs` (E15, #86) and `util/Platform.cs` (E16, #85).
-  turboHTTP's `Lib/` does not have these fixes until its next sync; no new hand-over has been posted.
-- **Pins:** BASE `7c9c8d5a`, roots at turboHTTP `c220973` (#82). `STRIP_INFO.md` records the strip commit (#91);
+  The bump to `4c62fba5` (#89) then changed most kept files, mainly documentation comments and BOMs.
+  turboHTTP's `Lib/` has none of this until its next sync; no new hand-over has been posted.
+- **Pins:** BASE `4c62fba5`, roots at turboHTTP `c220973` (#82). `STRIP_INFO.md` records the strip commit (#91);
   `refresh_roots.py --check` reports roots lag (`tooling.md`).
 - **Define sets:** `[netstandard21]` and `[netframework]`, captured from Unity 2021.3.45f2 (Android IL2CPP player). A DEBUG variant of `[netstandard21]` is built and smoke-tested too.
 - **Policy decided by the owner:** a TLS 1.2 server without `extended_master_secret` is accepted (#87, row `tls12-no-ems`).
-- **Enforce run** (`7416ac1b`): 680 kept files, budget 748, 0 deny hits, 0 unresolved names.
-- **Smoke** (`7416ac1b`): 356/356 on `TurboBC.ns21` and `TurboBC.netfx` (with `--smoke-slow`), 27/27 on `TurboBC.ns21-debug`. That includes decision A (`Verify` throws) on the shipped DLLs.
+- **Enforce run** (after the bump): 683 kept files, budget 748, 0 deny hits, 0 unresolved names.
+- **Smoke** (after the bump): 356/356 on `TurboBC.ns21` and `TurboBC.netfx` (with `--smoke-slow`), 27/27 on `TurboBC.ns21-debug`. That includes decision A (`Verify` throws) on the shipped DLLs.
 - **Turbo NUnit tests:** 126/126 in `check.sh --full` (they fail if zero tests match).
-- **Upstream tests** (`7416ac1b`, `upstream_tests.py`): 505 run, 408 pass, 97 expected failures, 0 regressions.
-- **Unity 2021.3 check on the shipped Lib** (turboHTTP@3856398f; not repeated since, so the cuts of #83, #85, #86 and #102
-  and the current glue are unverified in Unity):
+- **Upstream tests** (after the bump, `upstream_tests.py`): 684 run, 578 pass, 106 expected failures, 0 regressions.
+- **Unity 2021.3 check on the shipped Lib** (turboHTTP@3856398f; not repeated since, so the cuts of #83, #85, #86 and #102,
+  the bump and the current glue are unverified in Unity):
   - player compile OK for Windows, Android and iOS at both API levels;
   - TLS integration tests: 87 passed, 0 failed (`testing.md` lists the known turboHTTP test bugs).
 - **Review threads:** 0 unresolved on PRs #96–#101, #103 and #105–#108. The CodeQL check passed on `7416ac1b`.
@@ -40,7 +41,6 @@ Last updated: 2026-12-27.
 | Issue | What | Waiting on |
 | --- | --- | --- |
 | #28, #3 | enforce/hand-over tracker and epic | turboHTTP: #140 and #143, then the #141 sync and gate, then #142 |
-| #89 | bump BASE to upstream `4c62fba5` or later, due by 2027-01-26 | the owner (force-push; no lanewright run meanwhile) |
 | #84 | define sets from Unity 2022.3 and 6000.x, the Unity versions in `CLAUDE.md` | Unity, owner |
 | #93 | Linux support for the BouncyCastle backend: strip-side checklist | turboHTTP (it has no Linux certificate verifier) |
 | #60 | follow-up to decision C: offer X25519MLKEM768 | after v1 |
