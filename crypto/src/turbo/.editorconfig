@@ -1,0 +1,4 @@
+# Fork-owned C#: UTF-8 without a byte-order mark. Upstream's .editorconfig asks for utf-8-bom since the bump
+# to 4c62fba5, which would fail the format step of tools/ci/check.sh.
+[*.cs]
+charset = utf-8

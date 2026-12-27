@@ -18,6 +18,9 @@ Org.BouncyCastle.Crypto.Tests.GcmReorderTest.
 Org.BouncyCastle.Crypto.Tests.ChaChaTest.
 Org.BouncyCastle.Crypto.Tests.Poly1305Test.
 Org.BouncyCastle.Crypto.Tests.ChaCha20Poly1305Test.
+Org.BouncyCastle.Crypto.Tests.ChaCha7539CounterLimitTest.
+Org.BouncyCastle.Crypto.Tests.AeadFailedDecryptionMacTest.
+Org.BouncyCastle.Crypto.Tests.AeadEncryptionReuseTest.
 
 # SHA-2, HMAC, HKDF
 Org.BouncyCastle.Crypto.Tests.Sha256DigestTest.
@@ -27,6 +30,7 @@ Org.BouncyCastle.Crypto.Tests.Sha256HMacTest.
 Org.BouncyCastle.Crypto.Tests.Sha384HMacTest.
 Org.BouncyCastle.Crypto.Tests.Sha512HMacTest.
 Org.BouncyCastle.Crypto.Tests.HkdfGeneratorTest.
+Org.BouncyCastle.Crypto.Tests.HMacBlockLengthTest.
 
 # RSA, RSA-PSS
 Org.BouncyCastle.Crypto.Tests.RsaTest.
@@ -35,17 +39,22 @@ Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.
 Org.BouncyCastle.Crypto.Tests.PssTest.
 Org.BouncyCastle.Crypto.Tests.Mgf1GeneratorTest.
 Org.BouncyCastle.Math.Tests.
+Org.BouncyCastle.Utilities.UtilTests.BigIntegersTest.
 
 # ECDSA, X25519, NIST P-256/384/521 arithmetic
 Org.BouncyCastle.Crypto.Tests.ECTest.
 Org.BouncyCastle.Crypto.Tests.NistEccTest.
 Org.BouncyCastle.Crypto.Tests.X25519Test.
+Org.BouncyCastle.Crypto.Tests.XdhAgreementFailureTest.
 Org.BouncyCastle.Math.EC.Tests.ECAlgorithmsTest.
 Org.BouncyCastle.Math.EC.Tests.ECPointTest.
 Org.BouncyCastle.Math.EC.Tests.FixedPointTest.
 Org.BouncyCastle.Math.EC.Custom.Sec.Tests.SecP256R1FieldTest.
 Org.BouncyCastle.Math.EC.Custom.Sec.Tests.SecP384R1FieldTest.
+Org.BouncyCastle.Math.EC.Custom.Sec.Tests.SecP521R1FieldTest.
 Org.BouncyCastle.Math.EC.Rfc7748.Tests.X25519Test.
+Org.BouncyCastle.Math.EC.Rfc7748.Tests.X25519FieldTest.
+Org.BouncyCastle.Math.Raw.Tests.InterleaveTest.
 
 # ASN.1 and X.509 certificate parsing
 Org.BouncyCastle.Asn1.Tests.

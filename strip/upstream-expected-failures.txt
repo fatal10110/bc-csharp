@@ -135,3 +135,16 @@ E8/A Org.BouncyCastle.Tests.CertTest.TestFunction
 # E16 (#85), no plan decision: Platform.GetEnvironmentVariable returns null, so the variable this test sets
 # no longer limits the stream. ConfigureMaxLimitViaProperties (thread property) still passes.
 E16 Org.BouncyCastle.Asn1.Tests.StreamLimitTest.ConfigureMaxLimitViaEnvironment
+
+# E7 (#17), no plan decision: no Miller-Rabin test on peer moduli by default, so upstream's composite and
+# prime-power checks do not run and its validated-moduli cache stays empty (upstream fixture new in the bump
+# to 4c62fba5). They pass with upstream's default test count restored.
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.AllowUnsafeModulus_DoesNotPopulateCache
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.Cache_IsBounded
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.FactorableModulus_Rejected
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.InvalidModulus_RejectedRepeatedly
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.MaxMRTests_SkippedTestDoesNotPopulateCache
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.MaxSize_EnforcedForCachedModulus
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.PrimePowerModulus_Rejected
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.ValidModulus_AcceptedRepeatedly
+E7 Org.BouncyCastle.Crypto.Tests.RsaKeyParametersTest.ValidPrivateCrtKey_AcceptedRepeatedly
